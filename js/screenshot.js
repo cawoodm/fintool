@@ -62,6 +62,7 @@ const state = {
   run: 0,
   period: null, // last applied Period (to revert a cancelled change)
   setAllValue: '', // last value chosen in "Set all categories to"
+  showSetup: false, // setup section reopened while screenshots exist
 };
 
 let modal;
@@ -132,6 +133,7 @@ function addImages(files) {
     state.images.push({ blob, url: URL.createObjectURL(blob), captureDate: today(), done: false, ocr: null });
   }
   if (!imgs.length) return;
+  state.showSetup = false; // go straight to the transactions
   renderImages();
   processQueue();
 }
@@ -156,6 +158,19 @@ function changeCaptureDate(im, value) {
   renderRows();
 }
 
+// Show the full setup until screenshots are added; then only the compact bar
+// (the setup can be reopened with "Screenshots & settings").
+function renderLayout() {
+  if (!$.setup) return;
+  const n = state.images.length;
+  const collapsed = n > 0 && !state.showSetup;
+  $.setup.hidden = collapsed;
+  $.compact.hidden = n === 0;
+  const period = $.period.value ? new Date(`${$.period.value}-01T00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'no period';
+  $.compactText.textContent = `${n} screenshot${n === 1 ? '' : 's'} · ${period} · Source ${$.source.value.trim() || '—'}`;
+  $.setupToggle.textContent = collapsed ? 'Screenshots & settings ▾' : 'Hide ▴';
+}
+
 function renderImages() {
   $.images.replaceChildren(...state.images.map((im, i) => el('div', { class: 'cc-image' },
     el('img', { src: im.url, alt: `Screenshot ${i + 1}` }),
@@ -165,6 +180,7 @@ function renderImages() {
     el('div', { class: 'cc-image-state', textContent: im.done ? `${im.layout === 'sgkb' ? 'SGKB · ' : ''}${imageRows(im).length} transaction${imageRows(im).length === 1 ? '' : 's'}` : (im.failed ? 'Not read' : 'Waiting…') }),
     el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Remove', onclick: () => removeImage(im) }),
   )));
+  renderLayout();
 }
 
 // Parse an image's stored OCR result into review rows for the current Period.
@@ -202,6 +218,7 @@ function changePeriod() {
   }
   state.period = $.period.value;
   renderRows();
+  renderLayout();
 }
 
 function reportCounts() {
@@ -541,7 +558,7 @@ function build() {
   const fileInput = el('input', { type: 'file', accept: 'image/png,image/jpeg', multiple: true, class: 'cc-file',
     onchange: e => { addImages(e.target.files); e.target.value = ''; } });
   $ = {
-    source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => updateSummary() }),
+    source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => { updateSummary(); renderLayout(); } }),
     period: el('input', { type: 'month', value: thisMonth(), required: true, onchange: () => changePeriod() }),
     sourceList: el('datalist', { id: 'cc-sources' }),
     images: el('div', { class: 'cc-images' }),
@@ -593,6 +610,23 @@ function build() {
     renderRows();
     close();
   };
+  // Setup (source, period, drop zone, thumbnails, raw OCR) collapses once screenshots
+  // are added, leaving a one-line bar so the transactions get the whole dialog.
+  $.setup = el('div', { class: 'cc-setup' },
+    el('p', { class: 'import-hint', textContent: 'OCR runs in your browser. Only the transactions you save are sent to GitHub (appended to payments.csv) — never the image.' }),
+    el('div', { class: 'cc-controls' },
+      el('label', { class: 'cc-field' }, 'Source', $.source),
+      el('label', { class: 'cc-field' }, 'Period', $.period)),
+    drop,
+    $.images,
+    $.raw);
+  $.compactText = el('span', { class: 'cc-compact-text' });
+  $.setupToggle = el('button', { type: 'button', class: 'btn-ghost cc-small', onclick: () => { state.showSetup = !state.showSetup; renderLayout(); } });
+  $.compact = el('div', { class: 'cc-compact', hidden: true },
+    $.compactText,
+    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '＋ Add screenshots', onclick: () => fileInput.click() }),
+    $.setupToggle);
+
   // Layout: fixed header (always reachable ✕), scrolling body, fixed footer with the
   // actions — so neither Close nor Save can end up off-screen on iOS Safari.
   modal.append(
@@ -603,16 +637,11 @@ function build() {
         el('h2', { id: 'cc-title', textContent: 'Import transactions from screenshots' }),
         el('button', { class: 'import-close cc-x', title: 'Close', 'aria-label': 'Close', textContent: '✕', onclick: close })),
       el('div', { class: 'cc-body' },
-      el('p', { class: 'import-hint', textContent: 'OCR runs in your browser. Only the transactions you save are sent to GitHub (appended to payments.csv) — never the image.' }),
-      el('div', { class: 'cc-controls' },
-        el('label', { class: 'cc-field' }, 'Source', $.source),
-        el('label', { class: 'cc-field' }, 'Period', $.period)),
-      drop,
-      $.images,
+      $.compact,
+      $.setup,
       el('div', { class: 'cc-controls' }, $.cancel, $.progress),
       $.status,
       $.warn,
-      $.raw,
       $.review,
       ),
       el('div', { class: 'cc-foot' },
