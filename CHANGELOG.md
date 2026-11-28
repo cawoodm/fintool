@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.15.0)
+
+- Payments tab: Category and SubCategory drop-down filters next to Source (SubCategory lists only the chosen category's subcategories; "(none)" finds rows without a subcategory); both persist across sessions and combine with the global header filters
+
 # 28.11.2026 (v0.14.0)
 
 - All filters persist across sessions: tab search boxes, Categories chart dimension/From/To, Payments Source/From/To, every table's column filters and sort order, and the Chat dataset checkboxes (global Date Range / Category / SubCategory already did)
