@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.9)
+
+- Screenshot import on iPhone: full-screen sheet sized to the visible viewport (dvh) with a fixed header (✕ close) and a fixed footer (Cancel / Save to GitHub) plus safe-area padding — only the list scrolls, so neither button can end up off-screen
+- New Cancel button discards the import (asks first if there are transactions); ✕ just closes and keeps your work; the OCR stop button is now "Stop reading"
+
 # 28.11.2026 (v0.12.8)
 
 - Duplicate warnings show the date and amount of the possible duplicate, e.g. "Possible duplicate: 25.11.2026 · CHF 8.90 · SGKB …"

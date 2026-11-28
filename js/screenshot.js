@@ -537,7 +537,7 @@ function build() {
     period: el('input', { type: 'month', value: thisMonth(), required: true, onchange: () => changePeriod() }),
     sourceList: el('datalist', { id: 'cc-sources' }),
     images: el('div', { class: 'cc-images' }),
-    cancel: el('button', { type: 'button', class: 'btn-ghost', textContent: 'Cancel', hidden: true, onclick: cancelOcr }),
+    cancel: el('button', { type: 'button', class: 'btn-ghost', textContent: 'Stop reading', hidden: true, onclick: cancelOcr }),
     progress: el('progress', { max: 1, value: 0, hidden: true, class: 'cc-progress' }),
     status: el('div', { class: 'cc-status', role: 'status', 'aria-live': 'polite' }),
     warn: el('div', { class: 'cc-status err', role: 'alert', hidden: true }),
@@ -567,17 +567,34 @@ function build() {
       $.setAll),
     $.rows,
     el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '+ Add transaction', onclick: addManualRow }),
-    el('div', { class: 'cc-savebar' }, $.summary, $.save),
   );
 
+  // ✕ just hides the dialog (work in progress is kept); Cancel discards it.
   const close = () => modal.setAttribute('hidden', '');
+  const cancelImport = () => {
+    const n = state.rows.length;
+    if (n && !confirm(`Discard ${n} unsaved transaction${n === 1 ? '' : 's'} and close?`)) return;
+    if (state.busy) cancelOcr();
+    for (const im of state.images) URL.revokeObjectURL(im.url);
+    state.images = [];
+    state.rows = [];
+    $.raw.replaceChildren();
+    $.warn.hidden = true;
+    setStatus('');
+    renderImages();
+    renderRows();
+    close();
+  };
+  // Layout: fixed header (always reachable ✕), scrolling body, fixed footer with the
+  // actions — so neither Close nor Save can end up off-screen on iOS Safari.
   modal.append(
     $.sourceList,
     el('div', { class: 'import-backdrop', onclick: close }),
     el('div', { class: 'import-dialog cc-dialog' },
-      el('div', { class: 'import-header' },
+      el('div', { class: 'import-header cc-head' },
         el('h2', { id: 'cc-title', textContent: 'Import transactions from screenshots' }),
-        el('button', { class: 'import-close', title: 'Close', 'aria-label': 'Close', textContent: '✕', onclick: close })),
+        el('button', { class: 'import-close cc-x', title: 'Close', 'aria-label': 'Close', textContent: '✕', onclick: close })),
+      el('div', { class: 'cc-body' },
       el('p', { class: 'import-hint', textContent: 'OCR runs in your browser. Only the transactions you save are sent to GitHub (appended to payments.csv) — never the image.' }),
       el('div', { class: 'cc-controls' },
         el('label', { class: 'cc-field' }, 'Source', $.source),
@@ -589,6 +606,12 @@ function build() {
       $.warn,
       $.raw,
       $.review,
+      ),
+      el('div', { class: 'cc-foot' },
+        $.summary,
+        el('div', { class: 'cc-actions' },
+          el('button', { type: 'button', class: 'btn-ghost', textContent: 'Cancel', onclick: cancelImport }),
+          $.save)),
     ),
   );
   modal.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
