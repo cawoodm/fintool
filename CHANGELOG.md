@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.13.6)
+
+- CLAUDE.md: every completed task bumps the version, updates the changelog and reports the version
+
 # 28.11.2026 (v0.13.5)
 
 - Phones: no more auto-zoom that cut off the right side of the page. Viewport is capped at scale 1 and form fields are 16px on small screens (iOS Safari zooms into smaller fields on focus)

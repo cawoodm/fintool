@@ -17,6 +17,10 @@ npm test                    # Vitest — parsers + importer suites, seeded from 
 
 No linter. `console.assert` calls in `app.js:main` warn in the browser console when row counts look unexpectedly low.
 
+## Versioning (always)
+
+After every completed, committed task: bump `package.json` `version` (semver — patch for fixes/tweaks, minor for new features), add a dated entry at the top of `CHANGELOG.md`, run `npm install --package-lock-only` so `package-lock.json` matches, and report the new version to the user. The version is shown next to the FinTool title (`__APP_VERSION__`, injected by `vite.config.js`).
+
 ## Architecture
 
 Single-page vanilla-JS ES modules served by Vite. `index.html` loads PapaParse, Chart.js, and `marked` from CDN. No framework.
