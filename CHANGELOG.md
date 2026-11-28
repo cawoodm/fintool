@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.4)
+
+- Screenshot import: "Set all categories to …" applies one category to every transaction
+- SubCategory is a drop-down of the subcategories already used with the chosen category in payments.csv
+
 # 28.11.2026 (v0.12.3)
 
 - GitHub token is shown in plain text in Import → GitHub and in the share-link import prompt (no autocapitalize/autocorrect on iOS)

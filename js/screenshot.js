@@ -91,7 +91,6 @@ function useExisting(rows, reviewedCount) {
     if (s) cats.get(c).add(s);
   }
   state.categories = cats;
-  modal?.querySelectorAll('datalist[id^="cc-sub-"]').forEach(d => d.remove());
   const sources = new Set(rows.map(p => (p.Source || '').trim()).filter(Boolean));
   sources.add('CC');
   $.sourceList.replaceChildren(...[...sources].sort().map(s => el('option', { value: s })));
@@ -263,13 +262,33 @@ function flagsFor() {
   });
 }
 
-function subList(category) {
-  const id = `cc-sub-${[...state.categories.keys()].indexOf(category.trim())}`;
-  if (!document.getElementById(id) && state.categories.has(category.trim())) {
-    modal.append(el('datalist', { id },
-      [...state.categories.get(category.trim())].sort().map(s => el('option', { value: s }))));
+// Sorted categories from payments.csv (plus `extra` if it isn't one of them).
+function categoryNames(extra) {
+  const cats = [...state.categories.keys()].sort((a, b) => a.localeCompare(b));
+  if (extra && !state.categories.has(extra)) cats.unshift(extra);
+  return cats;
+}
+
+// Subcategories already used with `category` in payments.csv (plus `extra`).
+function subcategoryNames(category, extra) {
+  const subs = [...(state.categories.get(category) || [])].sort((a, b) => a.localeCompare(b));
+  if (extra && !subs.includes(extra)) subs.unshift(extra);
+  return subs;
+}
+
+function fillOptions(select, names, selected) {
+  select.replaceChildren(
+    el('option', { value: '', textContent: '— none —', selected: !selected }),
+    ...names.map(n => el('option', { value: n, textContent: n, selected: n === selected })));
+}
+
+// Set every transaction's category; keep a subcategory only if it belongs to it.
+function setAllCategories(category) {
+  for (const r of state.rows) {
+    r.category = category;
+    if (!subcategoryNames(category).includes(r.subcategory)) r.subcategory = '';
   }
-  return state.categories.has(category.trim()) ? id : null;
+  renderRows();
 }
 
 function renderFlags(container, f) {
@@ -291,22 +310,22 @@ function renderRows() {
     const input = (k, label, props = {}) => el('label', { class: `cc-field cc-${k}` }, label,
       el('input', { value: r[k] ?? '', autocomplete: 'off', ...props,
         oninput: e => { r[k] = e.target.value; refreshFlags(); } }));
-    const sub = input('subcategory', 'SubCategory', { list: subList(r.category || ''), placeholder: 'optional' });
-    // Category: optional, picked from the categories already used in payments.csv.
-    const cats = [...state.categories.keys()].sort((a, b) => a.localeCompare(b));
-    if (r.category && !state.categories.has(r.category)) cats.unshift(r.category);
-    const cat = el('label', { class: 'cc-field cc-category' }, 'Category',
-      el('select', {
-        onchange: e => {
-          r.category = e.target.value;
-          const id = subList(r.category);
-          const si = sub.querySelector('input');
-          if (id) si.setAttribute('list', id); else si.removeAttribute('list');
-          refreshFlags();
-        },
+    // Category and SubCategory are optional and picked from what payments.csv already uses;
+    // the SubCategory list follows the chosen Category.
+    const subSel = el('select', { disabled: !r.category, onchange: e => { r.subcategory = e.target.value; refreshFlags(); } });
+    fillOptions(subSel, subcategoryNames(r.category, r.subcategory), r.subcategory);
+    const sub = el('label', { class: 'cc-field cc-subcategory' }, 'SubCategory', subSel);
+    const catSel = el('select', {
+      onchange: e => {
+        r.category = e.target.value;
+        if (!subcategoryNames(r.category).includes(r.subcategory)) r.subcategory = '';
+        fillOptions(subSel, subcategoryNames(r.category, r.subcategory), r.subcategory);
+        subSel.disabled = !r.category;
+        refreshFlags();
       },
-      el('option', { value: '', textContent: '— none —', selected: !r.category }),
-      cats.map(c => el('option', { value: c, textContent: c, selected: r.category === c }))));
+    });
+    fillOptions(catSel, categoryNames(r.category), r.category);
+    const cat = el('label', { class: 'cc-field cc-category' }, 'Category', catSel);
     return el('div', { class: 'cc-row' },
       el('div', { class: 'cc-row-head' },
         el('span', { class: 'cc-num', textContent: `#${idx + 1}` }),
@@ -322,6 +341,8 @@ function renderRows() {
         input('notes', 'Notes', { placeholder: 'optional' })),
     );
   }));
+  const keep = $.setAllSelect.value;
+  fillOptions($.setAllSelect, categoryNames(), keep);
   $.review.hidden = !state.rows.length;
   updateSummary();
 }
@@ -409,7 +430,16 @@ function build() {
     review: el('section', { class: 'cc-review', hidden: true }),
     summary: el('div', { class: 'cc-summary' }),
     save: el('button', { type: 'button', class: 'btn-primary', textContent: 'Save to GitHub', disabled: true, onclick: save }),
+    setAllSelect: el('select', { 'aria-label': 'Set category for all transactions' }),
   };
+  $.setAll = el('div', { class: 'cc-setall' },
+    el('label', { class: 'cc-field' }, 'Set all categories to', $.setAllSelect),
+    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Apply',
+      onclick: () => {
+        const v = $.setAllSelect.value;
+        const label = v || '— none —';
+        if (state.rows.length && confirm(`Set the category of all ${state.rows.length} transactions to "${label}"?`)) setAllCategories(v);
+      } }));
   const drop = el('div', { class: 'cc-drop', tabIndex: 0, role: 'button',
     'aria-label': 'Paste or choose screenshots',
     onclick: () => fileInput.click(),
@@ -421,7 +451,9 @@ function build() {
   fileInput);
 
   $.review.append(
-    el('h3', { textContent: 'Transactions' }),
+    el('div', { class: 'cc-review-head' },
+      el('h3', { textContent: 'Transactions' }),
+      $.setAll),
     $.rows,
     el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '+ Add transaction', onclick: addManualRow }),
     el('div', { class: 'cc-savebar' }, $.summary, $.save),

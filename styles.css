@@ -323,7 +323,11 @@ td.pos { color: var(--pos); }
 .cc-status a { color: var(--accent); }
 .cc-raw pre { font-size: 11px; max-height: 200px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 6px; white-space: pre-wrap; }
 .cc-raw summary { font-size: 12px; color: var(--muted); cursor: pointer; }
-.cc-review h3 { font-size: 14px; margin: 14px 0 8px; }
+.cc-review h3 { font-size: 14px; margin: 0; }
+.cc-review-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; }
+.cc-setall { display: flex; align-items: flex-end; gap: 6px; }
+.cc-setall .cc-field select { min-width: 160px; }
+.cc-field select:disabled { opacity: 0.55; }
 .cc-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 .cc-row { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--bg); }
 .cc-row-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
