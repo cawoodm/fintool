@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.14.0)
+
+- All filters persist across sessions: tab search boxes, Categories chart dimension/From/To, Payments Source/From/To, every table's column filters and sort order, and the Chat dataset checkboxes (global Date Range / Category / SubCategory already did)
+
 # 28.11.2026 (v0.13.6)
 
 - CLAUDE.md: every completed task bumps the version, updates the changelog and reports the version

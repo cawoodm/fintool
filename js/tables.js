@@ -1,4 +1,5 @@
 import { formatChf } from './parsers.js';
+import { getItem, setItem } from './storage.js';
 
 function compare(a, b, type) {
   const av = a, bv = b;
@@ -45,11 +46,22 @@ function rowMatchesColFilters(row, columns, filters) {
 }
 
 export function renderTable(container, rows, columns, opts = {}) {
-  let sortKey = opts.sortKey || null;
-  let sortDir = opts.sortDir || 'asc';
+  // With opts.persistKey, column filters and sort survive reloads (localStorage).
+  const storeKey = opts.persistKey ? `table_state_${opts.persistKey}` : null;
+  let saved = {};
+  if (storeKey) { try { saved = JSON.parse(getItem(storeKey) || '{}'); } catch { saved = {}; } }
+  const knownKeys = new Set(columns.map(c => c.key));
+  let sortKey = (saved.sortKey && knownKeys.has(saved.sortKey)) ? saved.sortKey : (opts.sortKey || null);
+  let sortDir = saved.sortKey && knownKeys.has(saved.sortKey) ? (saved.sortDir === 'desc' ? 'desc' : 'asc') : (opts.sortDir || 'asc');
   let globalQ = '';
   let extraFilter = opts.extraFilter || null;
   const colFilters = {};
+  for (const [k, v] of Object.entries(saved.colFilters || {})) if (knownKeys.has(k) && v) colFilters[k] = v;
+  const persist = () => {
+    if (!storeKey) return;
+    const cf = Object.fromEntries(Object.entries(colFilters).filter(([, v]) => v));
+    try { setItem(storeKey, JSON.stringify({ sortKey, sortDir, colFilters: cf })); } catch { /* storage full/blocked */ }
+  };
   // On narrow screens rows render as cards (see styles.css); this column is the card's heading.
   const titleKey = (columns.find(c => c.cardTitle) || columns[0]).key;
 
@@ -68,6 +80,7 @@ export function renderTable(container, rows, columns, opts = {}) {
     th.addEventListener('click', () => {
       if (sortKey === c.key) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
       else { sortKey = c.key; sortDir = 'asc'; }
+      persist();
       refresh();
     });
     headerRow.appendChild(th);
@@ -80,8 +93,10 @@ export function renderTable(container, rows, columns, opts = {}) {
     inp.name = `filter-${c.key}`;
     inp.setAttribute('aria-label', `Filter ${c.label}`);
     inp.placeholder = c.type === 'number' ? '>100, <50, =0' : 'filter…';
+    inp.value = colFilters[c.key] || '';
     inp.addEventListener('input', () => {
       colFilters[c.key] = inp.value;
+      persist();
       refresh();
     });
     fth.appendChild(inp);

@@ -99,8 +99,10 @@ function renderIncomeTab() {
   lineIncomeExpensesBalance(filtered);
   const badge = document.getElementById('badge-income');
   state.tables.income = renderTable(document.getElementById('table-income'), filtered, columns, {
+    persistKey: 'income',
     onUpdate: visible => { badge.textContent = `${visible.length} / ${state.income.length} rows`; },
   });
+  applySavedSearch('income');
 }
 
 function buildSubCategoryRows(payments) {
@@ -138,8 +140,11 @@ function renderCategoriesTab() {
   const defaultTo = [...months].reverse().find(m => m <= endM) || months[months.length - 1];
   from.value = defaultFrom;
   to.value = defaultTo;
+  restoreControl(from);
+  restoreControl(to);
 
   const dimSel = document.getElementById('cat-dimension');
+  restoreControl(dimSel);
 
   const filteredCategories = filterByMonthIso(state.categories, state.dateRange);
   const filteredPayments = filterByDateString(state.payments, state.dateRange);
@@ -199,6 +204,7 @@ function renderCategoriesTab() {
   };
 
   state.tables.categories = renderTable(document.getElementById('table-categories'), combinedRows, columns, {
+    persistKey: 'categories',
     sortKey: 'month',
     sortDir: 'desc',
     extraFilter: buildFilter(),
@@ -208,12 +214,13 @@ function renderCategoriesTab() {
     },
   });
 
-  const applyExtra = () => state.tables.categories.setExtraFilter(buildFilter());
+  applySavedSearch('categories');
+  const applyExtra = e => { rememberControl(e.target); state.tables.categories.setExtraFilter(buildFilter()); };
   // Use `onchange` (single-handler property) so re-renders replace, not stack.
   from.onchange = applyExtra;
   to.onchange = applyExtra;
   // Dimension only changes how the (unchanged) visible rows are grouped.
-  dimSel.onchange = () => drawCharts(state.tables.categories.getVisible());
+  dimSel.onchange = () => { rememberControl(dimSel); drawCharts(state.tables.categories.getVisible()); };
 }
 
 function renderPaymentsTab() {
@@ -239,6 +246,9 @@ function renderPaymentsTab() {
 
   const fromDate = document.getElementById('pay-from');
   const toDate = document.getElementById('pay-to');
+  restoreControl(srcSel);
+  restoreControl(fromDate);
+  restoreControl(toDate);
 
   // Local Source + From/To, plus the GLOBAL Category/SubCategory filters.
   const buildFilter = () => {
@@ -259,6 +269,7 @@ function renderPaymentsTab() {
   };
 
   state.tables.payments = renderTable(document.getElementById('table-payments'), filtered, columns, {
+    persistKey: 'payments',
     sortKey: 'date',
     sortDir: 'desc',
     extraFilter: buildFilter(),
@@ -269,7 +280,8 @@ function renderPaymentsTab() {
     },
   });
 
-  const applyExtra = () => state.tables.payments.setExtraFilter(buildFilter());
+  applySavedSearch('payments');
+  const applyExtra = e => { rememberControl(e.target); state.tables.payments.setExtraFilter(buildFilter()); };
   srcSel.onchange = applyExtra;
   fromDate.onchange = applyExtra;
   toDate.onchange = applyExtra;
@@ -515,6 +527,35 @@ function savePersistedFilters() {
   }));
 }
 
+// Tab-local filter controls (search boxes, Categories chart selectors, Payments
+// Source/From/To) persist across sessions in one slot keyed by element id.
+const TAB_FILTERS_STORAGE = 'tab_filters';
+function loadTabFilters() {
+  try { return JSON.parse(getItem(TAB_FILTERS_STORAGE) || '{}'); }
+  catch { return {}; }
+}
+function saveTabFilter(id, value) {
+  const all = loadTabFilters();
+  if (value === '' || value == null) delete all[id]; else all[id] = value;
+  setItem(TAB_FILTERS_STORAGE, JSON.stringify(all));
+}
+// Restore a control's saved value (selects only if the option still exists).
+function restoreControl(el) {
+  const v = loadTabFilters()[el.id || el.name];
+  if (v == null) return;
+  if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === v)) return;
+  el.value = v;
+}
+const rememberControl = el => saveTabFilter(el.id || el.name, el.value);
+
+// Re-apply a tab's saved search text to its freshly rendered table.
+function applySavedSearch(target) {
+  const s = document.querySelector(`.global-search[data-target="${target}"]`);
+  if (!s) return;
+  restoreControl(s);
+  if (s.value && state.tables[target]) state.tables[target].setGlobal(s.value);
+}
+
 // Category options come from categories.csv + payments (minus the 'Total' summary
 // row). Subcategories live only on payments and cascade from the chosen categories.
 // Selections are restored from the persisted filters on first populate.
@@ -566,6 +607,7 @@ function wireTabs() {
   }));
   document.querySelectorAll('.global-search').forEach(s => {
     s.addEventListener('input', () => {
+      rememberControl(s);
       const t = state.tables[s.dataset.target];
       if (t) t.setGlobal(s.value);
     });

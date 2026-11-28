@@ -562,6 +562,13 @@ export function initChat(stateRef) {
   dom.providerSelect.value = provider.id;
   applyProvider(provider.id);  // populates key field, model dropdown, slug visibility
 
+  // Restore the saved dataset selection (persists across sessions).
+  try {
+    const saved = JSON.parse(getItem('chat_datasets') || 'null');
+    if (saved && typeof saved === 'object') {
+      for (const k of ['payments', 'categories', 'income']) if (typeof saved[k] === 'boolean') appState.chatDatasets[k] = saved[k];
+    }
+  } catch { /* ignore corrupt value */ }
   // Reflect current state into dataset checkboxes (in case state was changed elsewhere).
   dom.dsPayments.checked = appState.chatDatasets.payments;
   dom.dsCategories.checked = appState.chatDatasets.categories;
@@ -652,6 +659,7 @@ export function initChat(stateRef) {
   // answers will reference a different data slice.
   const onDatasetToggle = (key) => {
     appState.chatDatasets[key] = ({ payments: dom.dsPayments.checked, categories: dom.dsCategories.checked, income: dom.dsIncome.checked })[key];
+    setItem('chat_datasets', JSON.stringify(appState.chatDatasets));
     noteContextChange('Datasets changed — subsequent answers reflect the new selection.');
     recomputeCostPreview();
   };
