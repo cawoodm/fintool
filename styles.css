@@ -11,6 +11,7 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
 .topbar {
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap; row-gap: 8px;
@@ -410,6 +411,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    Responsive — phones (incl. iPhone 15 Pro Max ≈ 430px wide)
    ============================================================ */
 @media (max-width: 600px) {
+  /* iOS Safari zooms into any focused field under 16px and stays zoomed, cutting off
+     the right side of the page. 16px fields avoid the trigger. */
+  input, select, textarea { font-size: 16px !important; }
+
   main { padding: 12px; }
 
   /* --- Topbar: title + action buttons on row 1, tabs on their own

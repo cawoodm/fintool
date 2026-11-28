@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.13.5)
+
+- Phones: no more auto-zoom that cut off the right side of the page. Viewport is capped at scale 1 and form fields are 16px on small screens (iOS Safari zooms into smaller fields on focus)
+
 # 28.11.2026 (v0.13.4)
 
 - Import → GitHub: ✕ inside the token field clears it (and the saved token) in one click
