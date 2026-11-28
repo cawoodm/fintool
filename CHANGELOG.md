@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.3)
+
+- GitHub token is shown in plain text in Import → GitHub and in the share-link import prompt (no autocapitalize/autocorrect on iOS)
+
 # 28.11.2026 (v0.12.2)
 
 - Fix: share links could carry a stale GitHub token. The `#cfg=` hash is now removed after it is handled, so later reloads no longer re-offer (and restore) old values

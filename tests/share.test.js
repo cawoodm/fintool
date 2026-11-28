@@ -87,7 +87,10 @@ describe('diffConfig', () => {
 
 describe('maskValue', () => {
   it('masks secrets keeping head and tail', () => {
-    expect(maskValue('github_pat', 'ghp_secret1234')).toBe('ghp_•••1234');
+    expect(maskValue('anthropic_key', 'sk-ant-secret1234')).toBe('sk-a•••1234');
+  });
+  it('shows github_pat in full', () => {
+    expect(maskValue('github_pat', 'ghp_secret1234')).toBe('ghp_secret1234');
   });
   it('fully dots short secrets', () => {
     expect(maskValue('anthropic_key', 'short')).toBe('•••');

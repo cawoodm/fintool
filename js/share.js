@@ -65,7 +65,9 @@ export function diffConfig(incoming) {
 }
 
 export function maskValue(key, value) {
-  if (key === 'github_url') return value;
+  // The GitHub URL and token are shown in plain text so you can see exactly which
+  // token a share link carries; the LLM API keys stay masked.
+  if (key === 'github_url' || key === 'github_pat') return value;
   const s = String(value);
   if (s.length <= 8) return '•••';
   return `${s.slice(0, 4)}•••${s.slice(-4)}`;

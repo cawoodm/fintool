@@ -129,7 +129,7 @@ export function initImporter(onReload) {
         <div class="gh-hint">Paste a link to a folder containing income.csv, categories.csv &amp; payments.csv (e.g. github.com/owner/repo/tree/main/path). The URL and token are saved in this browser only.</div>
         <div class="gh-row">
           <input type="url" id="gh-url" class="gh-input" placeholder="https://github.com/owner/repo/tree/main/path" />
-          <input type="password" id="gh-pat" class="gh-input gh-pat" placeholder="Token (private repos)" autocomplete="off" />
+          <input type="text" id="gh-pat" class="gh-input gh-pat" placeholder="Token (private repos)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
           <button class="btn-primary" id="btn-gh-import">Import from GitHub</button>
         </div>
         <div class="gh-status" id="gh-status"></div>
