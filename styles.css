@@ -18,6 +18,7 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); f
   position: sticky; top: 0; z-index: 10;
 }
 .topbar h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.app-version { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0; vertical-align: middle; }
 .tabs { display: flex; gap: 4px; flex: 1; }
 .tab {
   background: transparent; border: none; padding: 8px 14px; border-radius: 6px;

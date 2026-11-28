@@ -699,7 +699,12 @@ function wireShareButton() {
   });
 }
 
+// Semver from package.json, injected at build time by vite.config.js `define`.
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
+
 document.addEventListener('DOMContentLoaded', async () => {
+  const ver = document.getElementById('app-version');
+  if (ver && APP_VERSION) { ver.textContent = `v${APP_VERSION}`; ver.title = `FinTool ${APP_VERSION}`; }
   importSharedConfig();
   // Editing the address bar to add/replace only the #cfg= fragment is a same-document
   // navigation: it fires hashchange but NOT DOMContentLoaded, so re-check on hashchange

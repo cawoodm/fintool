@@ -3,8 +3,10 @@ import { cpSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
+import { readFileSync } from 'node:fs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const { version } = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'));
 
 // Copy examples/*.csv into dist/examples/ so loadDemoData() can fetch them at runtime
 // from `${BASE_URL}examples/<name>.csv`. In dev, Vite serves project-root files directly,
@@ -79,6 +81,8 @@ const pickFreeLoopbackPort = {
 };
 
 export default defineConfig({
+  // package.json version, shown next to the FinTool title (see app.js).
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [vendorTesseract, copyExamples, pickFreeLoopbackPort],
   server: {
     host: true, // listen on all addresses so other devices on the LAN can connect

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.1)
+
+- Version number shown next to the FinTool title
+- Screenshot import: Category is optional and picked from a drop-down of existing categories
+- GitHub errors show GitHub's own message from the response; long messages wrap on phones
+
 # 27.11.2026 (v0.12.0)
 
 - Screenshot import: paste/pick banking-app screenshots, OCR locally (Tesseract.js), pick Source + Period, optionally set Category (drop-down of existing categories) / SubCategory per transaction, delete unwanted ones
