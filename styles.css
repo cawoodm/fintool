@@ -245,7 +245,7 @@ td.pos { color: var(--pos); }
 .gh-input:focus { outline: none; border-color: var(--accent); }
 .gh-pat { flex: 0 1 180px; }
 .gh-row .btn-primary { flex: 0 0 auto; }
-.gh-status { font-size: 12px; margin-top: 8px; white-space: pre-line; color: var(--muted); }
+.gh-status { font-size: 12px; margin-top: 8px; white-space: pre-line; color: var(--muted); overflow-wrap: anywhere; }
 .gh-status.ok { color: #16a34a; }
 .gh-status.err { color: var(--neg); }
 
@@ -302,7 +302,7 @@ td.pos { color: var(--pos); }
 
 
 /* Card screenshot importer */
-.cc-dialog { width: 860px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.cc-dialog { width: 860px; max-height: calc(100vh - 32px); overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
 .cc-drop { border: 2px dashed var(--border); border-radius: 8px; padding: 18px 12px; text-align: center; cursor: pointer; position: relative; }
 .cc-drop:hover, .cc-drop:focus { border-color: var(--accent); background: var(--accent-light); outline: none; }
 .cc-drop .zone-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
@@ -316,7 +316,7 @@ td.pos { color: var(--pos); }
 .cc-field input, .cc-field select { font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); min-width: 0; width: 100%; box-sizing: border-box; }
 .cc-field input:focus, .cc-field select:focus { outline: none; border-color: var(--accent); }
 .cc-progress { flex: 1 1 120px; height: 10px; align-self: center; }
-.cc-status { font-size: 12px; color: var(--muted); white-space: pre-line; margin: 6px 0 10px; }
+.cc-status { font-size: 12px; color: var(--muted); white-space: pre-line; margin: 6px 0 10px; overflow-wrap: anywhere; }
 .cc-status.ok { color: #16a34a; }
 .cc-status.err { color: var(--neg); }
 .cc-status a { color: var(--accent); }
