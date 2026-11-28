@@ -290,18 +290,19 @@ async function processQueue() {
   }
 }
 
-// Parsed screenshot transaction → review row.
+// Parsed screenshot transaction → review row. All recognised text (merchant, location /
+// descriptor, foreign amount) goes into Text, joined with spaces like the bank's own
+// export; Notes stays empty for the user.
 function fromParsed(t) {
-  const notes = [];
-  if (t.details && !/^online transaction$/i.test(t.details)) notes.push(t.details);
-  if (t.original_amount) notes.push(`${t.original_currency} ${t.original_amount}`);
+  const parts = [t.merchant, t.details];
+  if (t.original_amount) parts.push(`${t.original_currency} ${t.original_amount}`);
   return {
     date: t.date,
-    text: t.merchant,
+    text: parts.filter(Boolean).join(' '),
     amount: t.amount,
     category: '',
     subcategory: '',
-    notes: notes.join(' · '),
+    notes: '',
     pending: t.status === 'pending',
     warnings: t.warnings || [],
   };

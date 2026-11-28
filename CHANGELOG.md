@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.10)
+
+- Screenshot import puts all recognised text (merchant, location/descriptor, foreign amount) into Text; Notes is left empty
+
 # 28.11.2026 (v0.12.9)
 
 - Screenshot import on iPhone: full-screen sheet sized to the visible viewport (dvh) with a fixed header (✕ close) and a fixed footer (Cancel / Save to GitHub) plus safe-area padding — only the list scrolls, so neither button can end up off-screen
