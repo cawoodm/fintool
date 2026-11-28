@@ -43,9 +43,10 @@ describe('payments.csv rows', () => {
     expect(() => parsePayments('Date,Text,Amount\r\n')).toThrow(/unexpected header/);
   });
 
-  it('validates rows, incl. category and period', () => {
+  it('validates rows; category is optional', () => {
     expect(validateRow(row(), { period: '2026-11' })).toEqual([]);
-    expect(validateRow(row({ category: ' ' }))).toContain('category required');
+    expect(validateRow(row({ category: '' }))).toEqual([]);
+    expect(toPaymentRecord(row({ category: '' }), 'CC').Category).toBe('');
     expect(validateRow(row({ date: '2026-10-31' }), { period: '2026-11' })).toContain('date outside 2026-11');
     expect(validateRow(row({ amount: '5,40' })).length).toBe(1);
     expect(validateRow(row({ text: '' })).length).toBe(1);

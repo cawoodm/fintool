@@ -1,5 +1,5 @@
 // Screenshot importer: paste/pick banking-app screenshots, OCR them locally,
-// review every transaction (category / subcategory / delete), then append them
+// review every transaction (optional category / subcategory, delete), then append them
 // to payments.csv on GitHub and load the updated file straight into the app.
 //
 // Only the approved CSV rows are sent to GitHub — never the image or OCR text.
@@ -95,7 +95,6 @@ function useExisting(rows, reviewedCount) {
   const sources = new Set(rows.map(p => (p.Source || '').trim()).filter(Boolean));
   sources.add('CC');
   $.sourceList.replaceChildren(...[...sources].sort().map(s => el('option', { value: s })));
-  $.catList.replaceChildren(...[...cats.keys()].sort().map(c => el('option', { value: c })));
 }
 
 function loadLocalExisting() {
@@ -114,8 +113,10 @@ async function loadGithubExisting() {
     if (!f) throw new Error(`${paymentsPath(loc)} not found`);
     const rows = parsePayments(f.text);
     useExisting(rows, rows.length);
+    $.warn.hidden = true;
   } catch (e) {
-    setStatus(`Couldn't read payments.csv from GitHub (${e.message}). Duplicates are checked against local data.`, 'err');
+    $.warn.textContent = `⚠ Couldn't read payments.csv from GitHub: ${e.message} — duplicates and categories use the locally loaded data instead.`;
+    $.warn.hidden = false;
   }
 }
 
@@ -291,12 +292,21 @@ function renderRows() {
       el('input', { value: r[k] ?? '', autocomplete: 'off', ...props,
         oninput: e => { r[k] = e.target.value; refreshFlags(); } }));
     const sub = input('subcategory', 'SubCategory', { list: subList(r.category || ''), placeholder: 'optional' });
-    const cat = input('category', 'Category', { list: 'cc-cats', required: true });
-    cat.querySelector('input').addEventListener('change', () => {
-      const id = subList(r.category || '');
-      const si = sub.querySelector('input');
-      if (id) si.setAttribute('list', id); else si.removeAttribute('list');
-    });
+    // Category: optional, picked from the categories already used in payments.csv.
+    const cats = [...state.categories.keys()].sort((a, b) => a.localeCompare(b));
+    if (r.category && !state.categories.has(r.category)) cats.unshift(r.category);
+    const cat = el('label', { class: 'cc-field cc-category' }, 'Category',
+      el('select', {
+        onchange: e => {
+          r.category = e.target.value;
+          const id = subList(r.category);
+          const si = sub.querySelector('input');
+          if (id) si.setAttribute('list', id); else si.removeAttribute('list');
+          refreshFlags();
+        },
+      },
+      el('option', { value: '', textContent: '— none —', selected: !r.category }),
+      cats.map(c => el('option', { value: c, textContent: c, selected: r.category === c }))));
     return el('div', { class: 'cc-row' },
       el('div', { class: 'cc-row-head' },
         el('span', { class: 'cc-num', textContent: `#${idx + 1}` }),
@@ -388,12 +398,12 @@ function build() {
     source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => updateSummary() }),
     period: el('input', { type: 'month', value: thisMonth(), required: true, oninput: () => renderRows() }),
     sourceList: el('datalist', { id: 'cc-sources' }),
-    catList: el('datalist', { id: 'cc-cats' }),
     images: el('div', { class: 'cc-images' }),
     run: el('button', { type: 'button', class: 'btn-primary', textContent: 'Read screenshots', disabled: true, onclick: runOcr }),
     cancel: el('button', { type: 'button', class: 'btn-ghost', textContent: 'Cancel', hidden: true, onclick: cancelOcr }),
     progress: el('progress', { max: 1, value: 0, hidden: true, class: 'cc-progress' }),
     status: el('div', { class: 'cc-status', role: 'status', 'aria-live': 'polite' }),
+    warn: el('div', { class: 'cc-status err', role: 'alert', hidden: true }),
     raw: el('div', { class: 'cc-raw' }),
     rows: el('div', { class: 'cc-rows' }),
     review: el('section', { class: 'cc-review', hidden: true }),
@@ -419,7 +429,7 @@ function build() {
 
   const close = () => modal.setAttribute('hidden', '');
   modal.append(
-    $.sourceList, $.catList,
+    $.sourceList,
     el('div', { class: 'import-backdrop', onclick: close }),
     el('div', { class: 'import-dialog cc-dialog' },
       el('div', { class: 'import-header' },
@@ -433,6 +443,7 @@ function build() {
       $.images,
       el('div', { class: 'cc-controls' }, $.run, $.cancel, $.progress),
       $.status,
+      $.warn,
       $.raw,
       $.review,
     ),

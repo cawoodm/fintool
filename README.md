@@ -60,7 +60,7 @@ The camera button (or pasting an image anywhere on the page) opens the screensho
 
 1. Choose the **Source** (default `CC`) and **Period** (default: current month). Transactions dated outside the period are skipped.
 2. Paste / pick one or more screenshots; `Today` / `Yesterday` resolve against each image's *Taken on* date (default today).
-3. Scroll through the transactions: edit Date / Text / Amount, set **Category** (required) and optional **SubCategory** (suggested from existing payments), add Notes, or delete with the trash icon. Rows matching an existing payment (or each other) on **date + amount** are flagged as possible duplicates.
+3. Scroll through the transactions: edit Date / Text / Amount, optionally pick a **Category** (drop-down of the categories already in payments.csv) and **SubCategory** (suggested per category), add Notes, or delete with the trash icon. Rows matching an existing payment (or each other) on **date + amount** are flagged as possible duplicates.
 4. **Save to GitHub** appends the rows to `payments.csv` in the folder configured under Import → GitHub (token needs Contents read & write; repo must be private), then loads the updated file into the app and reloads.
 
 Rows are appended to the raw file text, so existing bytes (BOM, CRLF, quoting) are untouched. Writes use the blob SHA as an optimistic lock: on conflict the file is refetched and re-appended (max 3 retries); if a concurrent write added a date+amount match you're asked to review again; after a lost response the file is checked before retrying so nothing is appended twice. Foreign amounts (`EUR 16.87`) and locations go to Notes.

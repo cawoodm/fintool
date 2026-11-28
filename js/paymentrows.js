@@ -49,7 +49,6 @@ export function validateRow(r, { period } = {}) {
   else if (period && !r.date.startsWith(period)) e.push(`date outside ${period}`);
   if (!String(r.text || '').trim()) e.push('text required');
   if (Number.isNaN(toMinor(r.amount))) e.push('amount must be like 12.50');
-  if (!String(r.category || '').trim()) e.push('category required');
   return e;
 }
 
@@ -69,7 +68,7 @@ export function toPaymentRecord(r, source) {
     Date: isoToEu(r.date),
     Text: r.text.trim().replace(/\s+/g, ' '),
     Amount: plainAmount(r.amount),
-    Category: r.category.trim(),
+    Category: (r.category || '').trim(),
     SubCategory: (r.subcategory || '').trim(),
     Notes: (r.notes || '').trim().replace(/[\r\n]+/g, ' '),
     Balance: '',

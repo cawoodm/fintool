@@ -2,7 +2,7 @@
 
 # 27.11.2026 (v0.12.0)
 
-- Screenshot import: paste/pick banking-app screenshots, OCR locally (Tesseract.js), pick Source + Period, set Category/SubCategory per transaction, delete unwanted ones
+- Screenshot import: paste/pick banking-app screenshots, OCR locally (Tesseract.js), pick Source + Period, optionally set Category (drop-down of existing categories) / SubCategory per transaction, delete unwanted ones
 - Transactions are appended to `payments.csv` on GitHub (conflict-safe) and loaded straight into the app
 - Possible duplicates flagged on date + amount
 - Phones (≤600px, e.g. iPhone 15 Pro Max): data tables render as cards with labelled fields; column headers become wrapping sort chips
