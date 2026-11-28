@@ -81,7 +81,7 @@ function fakeGithub(text) {
   let file = { text, sha: 'sha0' };
   let n = 0;
   const hooks = { beforePut: null, losePutResponse: false };
-  const res = (status, body) => ({ ok: status < 300, status, headers: new Headers(), json: async () => body });
+  const res = (status, body) => ({ ok: status < 300, status, statusText: '', headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) });
   const fetchMock = vi.fn(async (url, init = {}) => {
     if (init.method === 'PUT') {
       if (hooks.beforePut) { const h = hooks.beforePut; hooks.beforePut = null; h(); }
@@ -138,7 +138,34 @@ describe('appendPayments', () => {
   });
 
   it('surfaces auth errors', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, headers: new Headers(), json: async () => ({ message: 'Bad credentials' }) })));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, statusText: '', headers: new Headers(), text: async () => '{"message":"Bad credentials"}' })));
     await expect(appendPayments(loc, 'bad', [rec(row())])).rejects.toMatchObject({ kind: 'auth' });
+  });
+});
+
+describe('GitHub error details', () => {
+  it('formats message, errors[] and docs link', async () => {
+    const { githubErrorDetail } = await import('../js/github.js');
+    expect(githubErrorDetail(401, 'Unauthorized', JSON.stringify({ message: 'Bad credentials', documentation_url: 'https://docs.github.com/rest' })))
+      .toBe('GitHub said: 401 Unauthorized — Bad credentials (docs: https://docs.github.com/rest)');
+    expect(githubErrorDetail(422, '', JSON.stringify({ message: 'Invalid request.', errors: [{ resource: 'Commit', field: 'sha', code: 'invalid' }, 'Branch is protected'] })))
+      .toBe('GitHub said: 422 — Invalid request.; Commit sha invalid; Branch is protected');
+    expect(githubErrorDetail(502, 'Bad Gateway', '<html>  upstream\n down </html>')).toBe('GitHub said: 502 Bad Gateway — <html> upstream down </html>');
+    expect(githubErrorDetail(500, '', '')).toBe('GitHub said: 500');
+  });
+
+  const resp = (status, body, headers = {}) => ({ ok: false, status, statusText: '', headers: new Headers(headers), text: async () => body, json: async () => JSON.parse(body) });
+
+  it('shows the body message on write failures', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => resp(403, JSON.stringify({ message: 'Resource not accessible by personal access token' }))));
+    const { appendPayments } = await import('../js/github.js');
+    const loc = { owner: 'o', repo: 'r', branch: 'main', path: '' };
+    await expect(appendPayments(loc, 'tok', [])).rejects.toThrow(/Permission denied[\s\S]*Resource not accessible by personal access token/);
+  });
+
+  it('shows the body message on CSV import failures', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => resp(401, JSON.stringify({ message: 'Bad credentials' }))));
+    const { fetchGithubCsvs } = await import('../js/github.js');
+    await expect(fetchGithubCsvs('https://github.com/o/r/tree/main/d', 'tok')).rejects.toThrow(/invalid, revoked or expired\.\nGitHub said: 401 — Bad credentials/);
   });
 });

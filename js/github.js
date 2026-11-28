@@ -15,6 +15,30 @@ import { parsePayments, appendToCsvText, indexPayments, findDuplicates,
 
 const API = 'https://api.github.com';
 
+// Turn a GitHub error response into a one-line detail the user can act on:
+//   "GitHub said: 401 Unauthorized — Bad credentials (docs: https://…)"
+// Includes `message`, any `errors[]` entries and `documentation_url`; falls
+// back to the raw body (trimmed) when it isn't JSON.
+export function githubErrorDetail(status, statusText, bodyText) {
+  let json = null;
+  try { json = bodyText ? JSON.parse(bodyText) : null; } catch { /* not JSON */ }
+  const parts = [];
+  if (json && typeof json === 'object') {
+    if (json.message) parts.push(String(json.message));
+    for (const e of Array.isArray(json.errors) ? json.errors : []) {
+      if (typeof e === 'string') parts.push(e);
+      else if (e && typeof e === 'object') {
+        parts.push([e.resource, e.field, e.code, e.message].filter(Boolean).join(' '));
+      }
+    }
+  } else if (bodyText && bodyText.trim()) {
+    parts.push(bodyText.trim().replace(/\s+/g, ' ').slice(0, 300));
+  }
+  const head = `GitHub said: ${status}${statusText ? ` ${statusText}` : ''}`;
+  const docs = json?.documentation_url ? ` (docs: ${json.documentation_url})` : '';
+  return parts.length ? `${head} — ${parts.join('; ')}${docs}` : `${head}${docs}`;
+}
+
 // The fixed set of files FinTool expects — the parsers (parsers.js) require
 // exactly these. We fetch by name rather than listing the directory.
 const FILES = ['income.csv', 'categories.csv', 'payments.csv'];
@@ -61,22 +85,28 @@ async function fetchOne(loc, file, pat) {
   try {
     res = await fetch(apiUrl, { headers });
   } catch (e) {
-    throw new Error(`Network error fetching ${file}: ${e.message}`);
+    throw new Error(`Can't reach api.github.com while fetching ${file} (${e.message}) — offline, blocked by a content blocker/VPN, or the request was cancelled.`);
   }
   if (res.ok) return res.text();
 
+  let body = '';
+  try { body = await res.text(); } catch { /* no body */ }
+  const detail = githubErrorDetail(res.status, res.statusText, body);
   if (res.status === 404) {
     const where = `${loc.owner}/${loc.repo}/${loc.path ? loc.path + '/' : ''}${file}@${loc.branch}`;
-    throw new Error(`${file} not found at ${where} (or the repo is private — add a token below).`);
+    throw new Error(`${file} not found at ${where} (or the repo is private — add a token below).\n${detail}`);
   }
-  if (res.status === 401 || res.status === 403) {
+  if (res.status === 401) {
+    throw new Error(`GitHub rejected the token for ${file} — it is invalid, revoked or expired.\n${detail}`);
+  }
+  if (res.status === 403 || res.status === 429) {
     throw new Error(
-      pat
-        ? `Access denied for ${file} (${res.status}). Check the token has Contents:Read on this repo, or that the rate limit isn't exhausted.`
-        : `Access denied for ${file} (${res.status}). Add a Personal Access Token for private repos or if rate-limited.`
+      (pat
+        ? `Access denied for ${file}. Check the token has Contents: Read on this repo, or that the rate limit isn't exhausted.`
+        : `Access denied for ${file}. Add a Personal Access Token for private repos or if rate-limited.`) + `\n${detail}`
     );
   }
-  throw new Error(`Failed to fetch ${file}: ${res.status} ${res.statusText}.`);
+  throw new Error(`Failed to fetch ${file}.\n${detail}`);
 }
 
 // Fetch the three CSVs from a GitHub directory URL. Returns { income, categories,
@@ -98,9 +128,10 @@ const API_VERSION = '2022-11-28';
 const encPath = p => p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
 export class GithubError extends Error {
-  constructor(message, { status, kind } = {}) {
+  constructor(message, { status, kind, detail } = {}) {
     super(message);
     this.status = status;
+    this.detail = detail || ''; // GitHub's own message from the response body
     this.kind = kind; // 'auth' | 'permission' | 'rate' | 'notfound' | 'conflict' | 'network' | 'review' | 'other'
   }
 }
@@ -116,34 +147,38 @@ async function gh(method, url, pat, body) {
   try {
     res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
   } catch (e) {
-    throw new GithubError(`Network error talking to GitHub: ${e.message}`, { kind: 'network' });
+    throw new GithubError(`Can't reach api.github.com (${e.message}) — offline, blocked by a content blocker/VPN, or the request was cancelled.`, { kind: 'network' });
   }
+  let text = '';
+  try { text = await res.text(); } catch { /* no body */ }
   let json = null;
-  try { json = await res.json(); } catch { /* empty body */ }
-  return { res, json };
+  try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+  return { res, json, text };
 }
 
-function fail(res, json, what) {
-  const msg = json?.message ? ` (${json.message})` : '';
-  if (res.status === 401) return new GithubError(`GitHub rejected the token — it is invalid or expired${msg}. Update it in Import → GitHub.`, { status: 401, kind: 'auth' });
+function fail(res, text, what) {
+  const detail = `\n${githubErrorDetail(res.status, res.statusText, text)}`;
+  const opts = kind => ({ status: res.status, kind, detail });
+  if (res.status === 401) return new GithubError(`GitHub rejected the token ${what} — it is invalid, revoked or expired. Update it in Import → GitHub.${detail}`, opts('auth'));
   if (res.status === 403 || res.status === 429) {
     if (res.headers.get('x-ratelimit-remaining') === '0' || res.status === 429) {
       const reset = Number(res.headers.get('x-ratelimit-reset')) * 1000;
       const when = reset ? ` Try again after ${new Date(reset).toLocaleTimeString()}.` : '';
-      return new GithubError(`GitHub rate limit reached.${when}`, { status: res.status, kind: 'rate' });
+      return new GithubError(`GitHub rate limit reached.${when}${detail}`, opts('rate'));
     }
-    return new GithubError(`Permission denied ${what}${msg}. The token needs Contents: read & write on this repo; branch protection may also block direct commits.`, { status: 403, kind: 'permission' });
+    return new GithubError(`Permission denied ${what}. The token needs Contents: read & write on this repo; branch protection may also block direct commits.${detail}`, opts('permission'));
   }
-  if (res.status === 404) return new GithubError(`Not found ${what}${msg}. Check owner/repo/branch, and that the token can access this repo.`, { status: 404, kind: 'notfound' });
-  if (res.status === 409) return new GithubError(`Conflict ${what}${msg}.`, { status: 409, kind: 'conflict' });
-  return new GithubError(`GitHub error ${res.status} ${what}${msg}.`, { status: res.status, kind: 'other' });
+  if (res.status === 404) return new GithubError(`Not found ${what}. Check owner/repo/branch, and that the token can access this repo.${detail}`, opts('notfound'));
+  if (res.status === 409) return new GithubError(`Conflict ${what}.${detail}`, opts('conflict'));
+  if (res.status === 422) return new GithubError(`GitHub refused the change ${what}.${detail}`, opts('other'));
+  return new GithubError(`GitHub error ${what}.${detail}`, opts('other'));
 }
 
 // Verify the repo is reachable, PRIVATE, and the token can push.
 export async function checkWritableRepo(loc, pat) {
   if (!pat) throw new GithubError('A GitHub token is required to write. Add one in Import → GitHub.', { kind: 'auth' });
-  const { res, json } = await gh('GET', `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}`, pat);
-  if (!res.ok) throw fail(res, json, `for repo ${loc.owner}/${loc.repo}`);
+  const { res, json, text } = await gh('GET', `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}`, pat);
+  if (!res.ok) throw fail(res, text, `for repo ${loc.owner}/${loc.repo}`);
   if (!json.private) throw new GithubError(`${loc.owner}/${loc.repo} is public — refusing to write financial data to it.`, { kind: 'permission' });
   if (json.permissions && !json.permissions.push) throw new GithubError(`Token has no write access to ${loc.owner}/${loc.repo}.`, { kind: 'permission' });
   return json;
@@ -153,9 +188,9 @@ export async function checkWritableRepo(loc, pat) {
 // checkWritableRepo so a 404 really means "missing file", not "no access".
 export async function getRepoFile(loc, path, pat) {
   const url = `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${encPath(path)}?ref=${encodeURIComponent(loc.branch)}`;
-  const { res, json } = await gh('GET', url, pat);
+  const { res, json, text } = await gh('GET', url, pat);
   if (res.status === 404) return null;
-  if (!res.ok) throw fail(res, json, `reading ${path}`);
+  if (!res.ok) throw fail(res, text, `reading ${path}`);
   if (Array.isArray(json) || json.type !== 'file') throw new GithubError(`${path} is not a file.`, { kind: 'other' });
   if (json.content == null || json.encoding !== 'base64') {
     throw new GithubError(`${path} is too large for the Contents API (>1 MB). Split the ledger.`, { kind: 'other' });
@@ -167,13 +202,13 @@ async function putRepoFile(loc, path, pat, { text, sha, message }) {
   const url = `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${encPath(path)}`;
   const body = { message, content: utf8ToBase64(text), branch: loc.branch };
   if (sha) body.sha = sha;
-  const { res, json } = await gh('PUT', url, pat, body);
+  const { res, json, text: resText } = await gh('PUT', url, pat, body);
   if (res.ok) return json;
   // Stale SHA: 409, or 422 complaining about sha (file created concurrently).
   if (res.status === 409 || (res.status === 422 && /sha/i.test(json?.message || ''))) {
     throw new GithubError('File changed on GitHub since it was read.', { status: res.status, kind: 'conflict' });
   }
-  throw fail(res, json, `writing ${path}`);
+  throw fail(res, resText, `writing ${path}`);
 }
 
 // Path of payments.csv inside the configured data folder.
