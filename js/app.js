@@ -657,11 +657,14 @@ function wireRefreshButton() {
 }
 
 // If the page was opened with a #cfg= share link, decode it and offer to save the values.
-// Leaves the hash in the URL (per design); a silent no-op when nothing would change so a
-// reload does not re-prompt.
+// The hash is consumed: it is removed from the URL once handled (accepted, declined or
+// already in sync). Leaving it there made every later reload (Import, Refresh, screenshot
+// save) re-offer the OLD values and could silently restore a stale token, which the next
+// share link would then carry.
 function importSharedConfig() {
   const incoming = decodeConfig(location.hash);
   if (!incoming) return;
+  clearShareHash();
   const d = diffConfig(incoming);
   if (!d.new.length && !d.overwrite.length) return; // already in sync — don't nag
   const lines = ['Import shared configuration?', ''];
@@ -677,6 +680,12 @@ function importSharedConfig() {
   // Never write an empty value into storage (incoming is already filtered by decodeConfig;
   // this guard makes the invariant explicit so a blank can never overwrite a real value).
   for (const k of Object.keys(incoming)) if (incoming[k]) setItem(k, incoming[k]);
+}
+
+// Drop the #cfg=… fragment without reloading or adding a history entry
+// (also keeps the secrets out of the visible address bar).
+function clearShareHash() {
+  history.replaceState(null, '', location.pathname + location.search);
 }
 
 // Copy a share link (config + keys) to the clipboard. The link carries secrets in its hash.

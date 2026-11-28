@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.2)
+
+- Fix: share links could carry a stale GitHub token. The `#cfg=` hash is now removed after it is handled, so later reloads no longer re-offer (and restore) old values
+- GitHub URL/token typed in Import → GitHub are saved immediately, not only after a successful import
+
 # 28.11.2026 (v0.12.1)
 
 - Version number shown next to the FinTool title

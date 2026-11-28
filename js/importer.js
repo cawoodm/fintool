@@ -104,6 +104,13 @@ export async function importFromGithub({ url, pat }) {
   else removeItem(GH_PAT_KEY);
 }
 
+// Save (or clear when blank) a GitHub setting typed into the Import dialog.
+export function saveGithubSetting(key, value) {
+  const v = (value || '').trim();
+  if (v) setItem(key, v);
+  else removeItem(key);
+}
+
 export function initImporter(onReload) {
   const modal = document.createElement('div');
   modal.id = 'import-modal';
@@ -264,6 +271,10 @@ export function initImporter(onReload) {
   const ghBtn = modal.querySelector('#btn-gh-import');
   ghUrl.value = getItem(GH_URL_KEY) || '';
   ghPat.value = getItem(GH_PAT_KEY) || '';
+  // Persist edits immediately (on change), not only after a successful import, so the
+  // last token/URL entered is what Refresh, the screenshot importer and Share use.
+  ghUrl.addEventListener('change', () => saveGithubSetting(GH_URL_KEY, ghUrl.value));
+  ghPat.addEventListener('change', () => saveGithubSetting(GH_PAT_KEY, ghPat.value));
 
   ghBtn.addEventListener('click', async () => {
     ghBtn.disabled = true;

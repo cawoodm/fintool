@@ -120,3 +120,14 @@ for (const { name, type } of exampleFiles) {
     });
   });
 }
+
+describe('saveGithubSetting', () => {
+  it('saves the trimmed value immediately and clears on blank', async () => {
+    const { saveGithubSetting } = await import('../js/importer.js');
+    const { getItem } = await import('../js/storage.js');
+    saveGithubSetting('github_pat', '  github_pat_NEW  ');
+    expect(getItem('github_pat')).toBe('github_pat_NEW');
+    saveGithubSetting('github_pat', '   ');
+    expect(getItem('github_pat')).toBe(null);
+  });
+});
