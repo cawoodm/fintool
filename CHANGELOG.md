@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.16.1)
+
+- Payments tab: removed the local Category, SubCategory and From/To filters (the global header filters cover them); Source and search remain. Saved values for the removed filters are cleaned up
+
 # 28.11.2026 (v0.16.0)
 
 - Auto-sync: while the app is open it checks the GitHub data folder every minute (and when you return to the tab) and pulls in any changed CSV, keeping filters and chat; a short notice says what was pulled. One API request per minute when nothing changed; a rejected token pauses it until replaced

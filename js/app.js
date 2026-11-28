@@ -245,54 +245,19 @@ function renderPaymentsTab() {
   const sources = [...new Set(filtered.map(p => p.source).filter(Boolean))].sort();
   sources.forEach(s => srcSel.appendChild(new Option(s, s)));
 
-  // Local Category / SubCategory drop-downs. SubCategory lists only the subcategories
-  // used with the chosen Category. "(none)" matches rows where the field is empty.
-  const NONE = '\u0000none';
-  const catSel = document.getElementById('pay-category');
-  const subSel = document.getElementById('pay-subcategory');
-  const fillSelect = (sel, values, hasEmpty) => {
-    sel.innerHTML = '<option value="">All</option>';
-    values.forEach(v => sel.appendChild(new Option(v, v)));
-    if (hasEmpty) sel.appendChild(new Option('(none)', NONE));
-  };
-  const matchField = (value, want) => !want || (want === NONE ? !value : value === want);
-  fillSelect(catSel, [...new Set(filtered.map(p => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-    filtered.some(p => !p.category));
-  restoreControl(catSel);
-  const fillSubcategories = () => {
-    const keep = subSel.value;
-    const rows = filtered.filter(p => matchField(p.category, catSel.value));
-    fillSelect(subSel, [...new Set(rows.map(p => p.subCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-      rows.some(p => !p.subCategory));
-    if ([...subSel.options].some(o => o.value === keep)) subSel.value = keep;
-  };
-  fillSubcategories();
-  restoreControl(subSel);
-
-  const fromDate = document.getElementById('pay-from');
-  const toDate = document.getElementById('pay-to');
   restoreControl(srcSel);
-  restoreControl(fromDate);
-  restoreControl(toDate);
 
-  // Local Source / Category / SubCategory / From / To, plus the GLOBAL Category/SubCategory filters.
+  // Local Source, plus the GLOBAL Category/SubCategory filters (the global Date Range
+  // is applied above via filterByDateString).
   const buildFilter = () => {
     const src = srcSel.value;
-    const cat = catSel.value;
-    const sub = subSel.value;
     const cats = state.filters.categories;
     const subs = state.filters.subCategories;
-    const fd = fromDate.value;
-    const td = toDate.value;
-    if (!src && !cat && !sub && !cats.length && !subs.length && !fd && !td) return null;
+    if (!src && !cats.length && !subs.length) return null;
     return r => {
       if (src && r.source !== src) return false;
-      if (!matchField(r.category, cat)) return false;
-      if (!matchField(r.subCategory, sub)) return false;
       if (cats.length && !cats.includes(r.category)) return false;
       if (subs.length && !subs.includes(r.subCategory)) return false;
-      if (fd && r.date < fd) return false;
-      if (td && r.date > td) return false;
       return true;
     };
   };
@@ -312,14 +277,6 @@ function renderPaymentsTab() {
   applySavedSearch('payments');
   const applyExtra = e => { rememberControl(e.target); state.tables.payments.setExtraFilter(buildFilter()); };
   srcSel.onchange = applyExtra;
-  catSel.onchange = e => {
-    fillSubcategories();
-    rememberControl(subSel);
-    applyExtra(e);
-  };
-  subSel.onchange = applyExtra;
-  fromDate.onchange = applyExtra;
-  toDate.onchange = applyExtra;
 }
 
 // ---- chart colors (Settings tab) -----------------------------------------
@@ -565,9 +522,15 @@ function savePersistedFilters() {
 // Tab-local filter controls (search boxes, Categories chart selectors, Payments
 // Source/From/To) persist across sessions in one slot keyed by element id.
 const TAB_FILTERS_STORAGE = 'tab_filters';
+const REMOVED_TAB_FILTERS = ['pay-category', 'pay-subcategory', 'pay-from', 'pay-to'];
 function loadTabFilters() {
-  try { return JSON.parse(getItem(TAB_FILTERS_STORAGE) || '{}'); }
-  catch { return {}; }
+  let all;
+  try { all = JSON.parse(getItem(TAB_FILTERS_STORAGE) || '{}'); } catch { return {}; }
+  if (REMOVED_TAB_FILTERS.some(k => k in all)) {
+    for (const k of REMOVED_TAB_FILTERS) delete all[k];
+    setItem(TAB_FILTERS_STORAGE, JSON.stringify(all));
+  }
+  return all;
 }
 function saveTabFilter(id, value) {
   const all = loadTabFilters();
