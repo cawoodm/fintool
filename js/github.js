@@ -110,7 +110,7 @@ export function parseGithubUrl(url) {
   };
 }
 
-async function fetchOne(loc, file, pat) {
+export async function fetchOne(loc, file, pat) {
   const dir = loc.path ? `${loc.path}/` : '';
   const apiUrl =
     `${API}/repos/${loc.owner}/${loc.repo}/contents/${encodeURI(dir + file)}` +
@@ -121,7 +121,7 @@ async function fetchOne(loc, file, pat) {
 
   let res;
   try {
-    res = await fetch(apiUrl, { headers });
+    res = await fetch(apiUrl, { headers, cache: 'no-store' });
   } catch (e) {
     throw new Error(`Can't reach api.github.com while fetching ${file} (${e.message}) — offline, blocked by a content blocker/VPN, or the request was cancelled.`);
   }
@@ -146,6 +146,19 @@ async function fetchOne(loc, file, pat) {
     );
   }
   throw new Error(`Failed to fetch ${file}.\n${detail}`);
+}
+
+// List the data folder: { 'payments.csv': '<blob sha>', … } for the three CSVs.
+// One request — used by auto-sync to see whether anything changed.
+export async function listDataFolder(loc, pat) {
+  const dir = loc.path ? encPath(loc.path) : '';
+  const url = `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${dir}?ref=${encodeURIComponent(loc.branch)}`;
+  const { res, json, text, token } = await gh('GET', url, pat);
+  if (!res.ok) throw fail(res, text, `listing ${loc.path || '/'}`, token);
+  if (!Array.isArray(json)) throw new GithubError(`${loc.path} is not a folder.`, { kind: 'other' });
+  const out = {};
+  for (const e of json) if (FILES.includes(e.name) && e.type === 'file') out[e.name] = e.sha;
+  return out;
 }
 
 // Fetch the three CSVs from a GitHub directory URL. Returns { income, categories,

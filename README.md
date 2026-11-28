@@ -69,6 +69,10 @@ Rows are appended to the raw file text, so existing bytes (BOM, CRLF, quoting) a
 
 Only the saved CSV rows go to GitHub — never the image or OCR text. The Tesseract worker and WASM core are self-hosted (`vendor/tesseract/`, copied from `node_modules` at build); only the English language data (~10 MB, data not code) is fetched from jsDelivr on first use.
 
+### Auto-sync
+
+While the app is open (and the tab visible) it checks the configured GitHub folder once a minute and pulls in any CSV that changed there — e.g. a payments.csv updated from another device. Filters and the chat are kept; a short notice says what was pulled. Steady state costs one GitHub API request per minute; a rejected token pauses syncing until it is replaced.
+
 ### Chat
 
 Pick which datasets the model sees (Payments / Categories / Income), watch the live token estimate update as you type, send. Conversations persist across reloads. Changing the Date Range or dataset selection drops an inline notice in the log instead of wiping history.

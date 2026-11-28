@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.16.0)
+
+- Auto-sync: while the app is open it checks the GitHub data folder every minute (and when you return to the tab) and pulls in any changed CSV, keeping filters and chat; a short notice says what was pulled. One API request per minute when nothing changed; a rejected token pauses it until replaced
+
 # 28.11.2026 (v0.15.0)
 
 - Payments tab: Category and SubCategory drop-down filters next to Source (SubCategory lists only the chosen category's subcategories; "(none)" finds rows without a subcategory); both persist across sessions and combine with the global header filters

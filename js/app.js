@@ -4,6 +4,7 @@ import { lineBankBalance, barIncomeVsExpenses, pieExpensesByCategory, stackedBar
 import { initChat, noteContextChange, recomputeCostPreview } from './chat.js';
 import { initImporter, loadDemoData, importFromGithub } from './importer.js';
 import { initScreenshotImporter } from './screenshot.js';
+import { startAutoSync } from './sync.js';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue } from './share.js';
 import { isRejectedToken, tokenFingerprint } from './github.js';
@@ -658,6 +659,35 @@ function wireTabs() {
   // (createMultiSelect → onChange), set up in populateGlobalFilters/ensureMultiSelects.
 }
 
+// Small transient notice in the corner (auto-sync results).
+function toast(message, kind = '') {
+  let box = document.getElementById('toast');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'toast';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    document.body.append(box);
+  }
+  box.className = `toast show ${kind}`;
+  box.textContent = message;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => box.classList.remove('show'), kind === 'err' ? 8000 : 4000);
+}
+
+// Auto-sync pulled new CSVs into storage: reload them into state and redraw,
+// keeping every filter (they live in storage / state, not in the rendered DOM).
+async function reloadData(types) {
+  if (!state.payments.length && !state.income.length) { location.reload(); return; }
+  const [income, categories, payments] = await Promise.all([loadIncome(), loadCategories(), loadPayments()]);
+  state.income = income;
+  state.categories = categories;
+  state.payments = payments.sort((a, b) => a.date.localeCompare(b.date));
+  populateGlobalFilters();
+  invalidateAndRerender(`New ${types.join(', ')} data pulled from GitHub — subsequent answers use it.`);
+  toast(`↻ New ${types.map(t => `${t}.csv`).join(', ')} pulled from GitHub`);
+}
+
 async function main(openImport) {
   setStatus('Loading CSVs…');
   try {
@@ -815,4 +845,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireRefreshButton();
   initScreenshotImporter();
   await main(open);
+  // Background job: check GitHub for new data every minute while the app is open.
+  startAutoSync({
+    onChange: types => { reloadData(types).catch(e => console.error('auto-sync reload failed', e)); },
+    onError: e => toast(`Auto-sync ${e.kind === 'auth' || e.status === 401 ? 'paused (token rejected — update it in Import)' : 'failed'}: ${String(e.message).split('\n')[0]}`, 'err'),
+  });
 });
