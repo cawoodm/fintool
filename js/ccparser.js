@@ -74,6 +74,7 @@ export function parseAmount(text) {
     currency: m[1] || m[5] || null,
     // Purchases are often shown unsigned or with "-". An explicit "+" is a credit/refund.
     refund: m[2] === '+',
+    sign: m[2] === '+' ? '+' : m[2] ? '-' : '', // '' = no sign shown/recognised
   };
 }
 
@@ -242,6 +243,12 @@ function parseCard({ width, height }, rows, { captureDate, currency = 'CHF', pro
 // Outgoing ("-") amounts are stored positive and incoming ("+") negative, matching the
 // existing SGKB rows in payments.csv. Text is "<descriptor> <payee>" like the bank export.
 
+// SGKB shows "+" for money in and "−" for money out. payments.csv uses the opposite
+// convention (positive = money out, negative = money in), so the sign is reversed.
+function sgkbAmount(amount) {
+  return amount.sign === '+' ? `-${amount.value}` : amount.value;
+}
+
 const CHEVRON = /^[>›»)\]}|]+$/;
 
 // Drop truncated tail ("Re...", "185…", "...") and trailing separators.
@@ -273,8 +280,8 @@ function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currenc
     const { left, amount, amountText } = splitRow({ ...row, words }, width, profile);
     if (amount && left) {
       current = {
-        merchant: left, amount: amount.refund ? `-${amount.value}` : amount.value,
-        date: '', details: '', warnings: [],
+        merchant: left, amount: sgkbAmount(amount),
+        date: '', details: '', warnings: amount.sign ? [] : ['Sign (+/−) not recognised — saved as money out; check it'],
       };
       txs.push(current);
       continue;

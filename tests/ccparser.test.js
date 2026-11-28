@@ -161,7 +161,11 @@ describe('parseScreenshot — SGKB account layout', () => {
     ...line(1037, '16.11.2026 » TWINT-Gutschrift'),
     ...line(1113, 'Kiosk', '-40.00'),
     ...line(1169, '5.11.2026 TWINT-Belastung'),
-    ...line(1245, 'Cut Off Payee', '-9.90'), // no date line visible → not imported
+    ...line(1245, 'No Sign Shop', '12.50'),
+    ...line(1301, '4.11.2026 • TWINT-Belastung'),
+    ...line(1377, 'Unicode Minus', '− 7.25'),
+    ...line(1433, '3.11.2026 • TWINT-Belastung'),
+    ...line(1509, 'Cut Off Payee', '-9.90'), // no date line visible → not imported
   ];
   const { transactions, layout, source } = parseScreenshot({ words, width: W2, height: H2 }, { captureDate: '2026-11-28' });
 
@@ -176,7 +180,21 @@ describe('parseScreenshot — SGKB account layout', () => {
       ['2026-11-18', '-6840.50', 'Zahlungseingang ACME AG'],
       ['2026-11-16', '', 'TWINT-Gutschrift Erika Beispiel'],
       ['2026-11-05', '40.00', 'TWINT-Belastung Kiosk'],
+      ['2026-11-04', '12.50', 'TWINT-Belastung No Sign Shop'],
+      ['2026-11-03', '7.25', 'TWINT-Belastung Unicode Minus'],
     ]);
+  });
+
+  it('reverses SGKB signs: + (money in) → negative, − (money out) → positive', () => {
+    const byText = Object.fromEntries(transactions.map(t => [t.merchant, t.amount]));
+    expect(byText['Zahlungseingang ACME AG']).toBe('-6840.50');
+    expect(byText['Inland Zahlung E-Banking Hans Muster']).toBe('1000.00');
+    expect(byText['TWINT-Belastung Unicode Minus']).toBe('7.25');
+  });
+
+  it('flags an amount whose sign was not recognised instead of silently assuming', () => {
+    const t = transactions.find(x => x.merchant.endsWith('No Sign Shop'));
+    expect(t.warnings.join()).toMatch(/Sign .* not recognised/);
   });
 
   it('keeps an unreadable amount empty with a warning instead of guessing', () => {

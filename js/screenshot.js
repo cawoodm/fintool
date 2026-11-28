@@ -336,6 +336,7 @@ function flagsFor() {
       f.push({ kind: 'dup', text: `Possible duplicate of #${dups[i].batch[0] + 1}: ${isoToEu(o.date)} · ${fmtAmount(o.amount)}` });
     }
     if (r.source) f.push({ kind: 'info', text: `Source: ${r.source}` });
+    if (toMinor(r.amount) < 0) f.push({ kind: 'info', text: 'Money in' });
     if (r.pending) f.push({ kind: 'warn', text: 'Pending' });
     for (const w of r.warnings) f.push({ kind: 'warn', text: w });
     return f;

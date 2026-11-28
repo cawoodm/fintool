@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.13.1)
+
+- SGKB sign handling made explicit: "+" (money in) is saved negative and "−" (money out) positive, matching payments.csv; an amount whose sign OCR didn't recognise is flagged instead of silently treated as money out
+- Review list labels negative amounts "Money in"
+
 # 28.11.2026 (v0.13.0)
 
 - Screenshot import recognises the SGKB (St.Galler Kantonalbank) account list: date from the line under each payee, Text = "<descriptor> <payee>", outgoing amounts positive / incoming negative (as in existing SGKB rows), and those transactions get Source SGKB automatically
