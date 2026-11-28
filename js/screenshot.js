@@ -8,7 +8,7 @@
 import { getItem, setItem } from './storage.js';
 import { parseScreenshot, isoDate } from './ccparser.js';
 import {
-  parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor,
+  parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu,
 } from './paymentrows.js';
 import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath } from './github.js';
 
@@ -309,6 +309,12 @@ function fromParsed(t) {
 
 // --- review ------------------------------------------------------------------
 
+// "8.9" / "1'234.5" / "CHF 12" → "CHF 8.90" (billed currency, 2 decimals).
+function fmtAmount(a) {
+  const n = Number(String(a ?? '').replace(/CHF|['’,\s]/g, ''));
+  return Number.isFinite(n) ? `${BILLED_CURRENCY} ${n.toFixed(2)}` : String(a ?? '');
+}
+
 function flagsFor() {
   const period = $.period.value;
   const dups = findDuplicates(state.rows, state.existingIndex);
@@ -317,10 +323,15 @@ function flagsFor() {
     const errs = validateRow(r, { period });
     if (errs.length) f.push({ kind: 'err', text: errs.join(' · ') });
     for (const p of dups[i].existing.slice(0, 2)) {
-      f.push({ kind: 'dup', text: `Duplicate? ${p.Source} ${p.Date} ${p.Text}`.slice(0, 80) });
+      // Date and amount first so they are never cut off; the rest is context.
+      const ctx = [p.Source, p.Text].filter(Boolean).join(' ');
+      f.push({ kind: 'dup', text: `Possible duplicate: ${p.Date} · ${fmtAmount(p.Amount)}${ctx ? ` · ${ctx.length > 40 ? ctx.slice(0, 39) + '…' : ctx}` : ''}` });
     }
     if (dups[i].existing.length > 2) f.push({ kind: 'dup', text: `+${dups[i].existing.length - 2} more` });
-    if (dups[i].batch.length) f.push({ kind: 'dup', text: `Same date & amount as #${dups[i].batch[0] + 1}` });
+    if (dups[i].batch.length) {
+      const o = state.rows[dups[i].batch[0]];
+      f.push({ kind: 'dup', text: `Possible duplicate of #${dups[i].batch[0] + 1}: ${isoToEu(o.date)} · ${fmtAmount(o.amount)}` });
+    }
     if (r.pending) f.push({ kind: 'warn', text: 'Pending' });
     for (const w of r.warnings) f.push({ kind: 'warn', text: w });
     return f;

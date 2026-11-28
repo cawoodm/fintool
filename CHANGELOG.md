@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.8)
+
+- Duplicate warnings show the date and amount of the possible duplicate, e.g. "Possible duplicate: 25.11.2026 · CHF 8.90 · SGKB …"
+
 # 28.11.2026 (v0.12.7)
 
 - Fix: GitHub token kept getting lost/replaced. Import → GitHub now always shows the currently saved token (also across tabs) instead of a copy from page load; importing with an empty token field no longer deletes the saved token; share links ask explicitly before replacing a saved token and never re-import a token GitHub already rejected; the browser is asked to keep storage persistent
