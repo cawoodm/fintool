@@ -328,7 +328,12 @@ td.pos { color: var(--pos); }
 .cc-review h3 { font-size: 14px; margin: 0; }
 .cc-review-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 8px; }
 .cc-setall { display: flex; align-items: flex-end; gap: 6px; }
-.cc-setall .cc-field select { min-width: 160px; }
+.cc-setall .cc-field { min-width: 180px; }
+.cc-combo { display: flex; gap: 4px; min-width: 0; }
+.cc-combo select, .cc-combo input { flex: 1 1 auto; min-width: 0; }
+.cc-combo-back { flex: 0 0 auto; width: 34px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer; font: inherit; }
+.cc-combo-back:hover { color: var(--accent); border-color: var(--accent); }
+.cc-combo [hidden] { display: none; }
 .cc-field select:disabled { opacity: 0.55; }
 .cc-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 .cc-row { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--bg); }

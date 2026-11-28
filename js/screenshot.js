@@ -61,6 +61,7 @@ const state = {
   busy: false,
   run: 0,
   period: null, // last applied Period (to revert a cancelled change)
+  setAllValue: '', // last value chosen in "Set all categories to"
 };
 
 let modal;
@@ -340,10 +341,49 @@ function subcategoryNames(category, extra) {
   return subs;
 }
 
-function fillOptions(select, names, selected) {
-  select.replaceChildren(
-    el('option', { value: '', textContent: '— none —', selected: !selected }),
-    ...names.map(n => el('option', { value: n, textContent: n, selected: n === selected })));
+const OTHER = '\u0000other';
+
+// Drop-down of known values + "— none —" + "Other…". Choosing "Other…" swaps the
+// drop-down for a text box (with a ▾ button to go back to the list).
+//   onInput(value)  — every keystroke / selection (cheap updates)
+//   onCommit(value) — selection made or text box committed (Enter / leaving the field)
+function combo({ names, value = '', disabled = false, label, onInput = () => {}, onCommit = () => {} }) {
+  const select = el('select', { 'aria-label': label, disabled });
+  const input = el('input', { type: 'text', hidden: true, autocomplete: 'off', placeholder: 'Type a value', 'aria-label': `${label} (other)`,
+    oninput: e => onInput(e.target.value),
+    onchange: e => onCommit(e.target.value.trim()),
+    onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } } });
+  const back = el('button', { type: 'button', class: 'cc-combo-back', hidden: true, title: 'Back to the list', 'aria-label': `${label}: back to the list`, textContent: '▾',
+    onclick: () => { showList(''); onInput(''); onCommit(''); select.focus(); } });
+  function fill(list, selected) {
+    select.replaceChildren(
+      el('option', { value: '', textContent: '— none —', selected: !selected }),
+      ...list.map(n => el('option', { value: n, textContent: n, selected: n === selected })),
+      el('option', { value: OTHER, textContent: 'Other…' }));
+  }
+  function showList(selected, list = names) {
+    names = list;
+    fill(list, selected);
+    select.hidden = false; input.hidden = true; back.hidden = true;
+  }
+  select.addEventListener('change', () => {
+    if (select.value === OTHER) {
+      select.hidden = true; input.hidden = false; back.hidden = false;
+      input.value = '';
+      input.focus();
+      onInput('');
+      return;
+    }
+    onInput(select.value);
+    onCommit(select.value);
+  });
+  showList(value);
+  return {
+    root: el('span', { class: 'cc-combo' }, select, input, back),
+    // Replace the known values; stays in text-box mode if the user is typing a custom value.
+    set(list, selected) { if (input.hidden) showList(selected, list); else names = list; },
+    setDisabled(d) { select.disabled = d; input.disabled = d; back.disabled = d; },
+  };
 }
 
 // Set every transaction's category; keep a subcategory only if it belongs to it.
@@ -374,22 +414,25 @@ function renderRows() {
     const input = (k, label, props = {}) => el('label', { class: `cc-field cc-${k}` }, label,
       el('input', { value: r[k] ?? '', autocomplete: 'off', ...props,
         oninput: e => { r[k] = e.target.value; refreshFlags(); } }));
-    // Category and SubCategory are optional and picked from what payments.csv already uses;
-    // the SubCategory list follows the chosen Category.
-    const subSel = el('select', { disabled: !r.category, onchange: e => { r.subcategory = e.target.value; refreshFlags(); } });
-    fillOptions(subSel, subcategoryNames(r.category, r.subcategory), r.subcategory);
-    const sub = el('label', { class: 'cc-field cc-subcategory' }, 'SubCategory', subSel);
-    const catSel = el('select', {
-      onchange: e => {
-        r.category = e.target.value;
-        if (!subcategoryNames(r.category).includes(r.subcategory)) r.subcategory = '';
-        fillOptions(subSel, subcategoryNames(r.category, r.subcategory), r.subcategory);
-        subSel.disabled = !r.category;
+    // Category and SubCategory are optional: picked from what payments.csv already uses
+    // (SubCategory list follows the Category), or typed via "Other…".
+    const subCombo = combo({
+      names: subcategoryNames(r.category, r.subcategory), value: r.subcategory, disabled: !r.category, label: 'SubCategory',
+      onInput: v => { r.subcategory = v; refreshFlags(); },
+    });
+    const sub = el('label', { class: 'cc-field cc-subcategory' }, 'SubCategory', subCombo.root);
+    const catCombo = combo({
+      names: categoryNames(r.category), value: r.category, label: 'Category',
+      onInput: v => { r.category = v; refreshFlags(); },
+      onCommit: v => {
+        r.category = v;
+        if (!subcategoryNames(v).includes(r.subcategory)) r.subcategory = '';
+        subCombo.set(subcategoryNames(v, r.subcategory), r.subcategory);
+        subCombo.setDisabled(!v);
         refreshFlags();
       },
     });
-    fillOptions(catSel, categoryNames(r.category), r.category);
-    const cat = el('label', { class: 'cc-field cc-category' }, 'Category', catSel);
+    const cat = el('label', { class: 'cc-field cc-category' }, 'Category', catCombo.root);
     return el('div', { class: 'cc-row' },
       el('div', { class: 'cc-row-head' },
         el('span', { class: 'cc-num', textContent: `#${idx + 1}` }),
@@ -405,8 +448,7 @@ function renderRows() {
         input('notes', 'Notes', { placeholder: 'optional' })),
     );
   }));
-  const keep = $.setAllSelect.value;
-  fillOptions($.setAllSelect, categoryNames(), keep);
+  $.setAllCombo.set(categoryNames(state.setAllValue), state.setAllValue);
   $.review.hidden = !state.rows.length;
   updateSummary();
 }
@@ -493,16 +535,11 @@ function build() {
     review: el('section', { class: 'cc-review', hidden: true }),
     summary: el('div', { class: 'cc-summary' }),
     save: el('button', { type: 'button', class: 'btn-primary', textContent: 'Save to GitHub', disabled: true, onclick: save }),
-    setAllSelect: el('select', { 'aria-label': 'Set category for all transactions' }),
   };
+  // Applies immediately on selection (or when a typed "Other…" value is committed).
+  $.setAllCombo = combo({ names: [], label: 'Set all categories to', onCommit: v => { state.setAllValue = v; setAllCategories(v); } });
   $.setAll = el('div', { class: 'cc-setall' },
-    el('label', { class: 'cc-field' }, 'Set all categories to', $.setAllSelect),
-    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Apply',
-      onclick: () => {
-        const v = $.setAllSelect.value;
-        const label = v || '— none —';
-        if (state.rows.length && confirm(`Set the category of all ${state.rows.length} transactions to "${label}"?`)) setAllCategories(v);
-      } }));
+    el('label', { class: 'cc-field' }, 'Set all categories to', $.setAllCombo.root));
   const drop = el('div', { class: 'cc-drop', tabIndex: 0, role: 'button',
     'aria-label': 'Paste or choose screenshots',
     onclick: () => fileInput.click(),

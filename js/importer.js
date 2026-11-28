@@ -100,8 +100,9 @@ export async function importFromGithub({ url, pat }) {
   setItem(KEYS.categories, blobs.categories);
   setItem(KEYS.payments, blobs.payments);
   setItem(GH_URL_KEY, trimmedUrl);
+  // Only ever store a token here; never delete the saved one because a field was blank
+  // (clearing the token field itself is the explicit way to remove it).
   if (trimmedPat) setItem(GH_PAT_KEY, trimmedPat);
-  else removeItem(GH_PAT_KEY);
 }
 
 // Save (or clear when blank) a GitHub setting typed into the Import dialog.
@@ -168,7 +169,7 @@ export function initImporter(onReload) {
   `;
   document.body.appendChild(overlay);
 
-  function open() { modal.removeAttribute('hidden'); refresh(); }
+  function open() { modal.removeAttribute('hidden'); syncGithubFields(); refresh(); }
   function close() { modal.setAttribute('hidden', ''); }
 
   function refresh() {
@@ -270,8 +271,15 @@ export function initImporter(onReload) {
   const ghPat = modal.querySelector('#gh-pat');
   const ghStatus = modal.querySelector('#gh-status');
   const ghBtn = modal.querySelector('#btn-gh-import');
-  ghUrl.value = getItem(GH_URL_KEY) || '';
-  ghPat.value = getItem(GH_PAT_KEY) || '';
+  // Always show what is saved NOW (not what was saved when this page loaded): another
+  // tab, the screenshot importer or a share link may have changed it since. A stale
+  // field here used to write an old token back on "Import from GitHub".
+  function syncGithubFields() {
+    if (document.activeElement !== ghUrl) ghUrl.value = getItem(GH_URL_KEY) || '';
+    if (document.activeElement !== ghPat) ghPat.value = getItem(GH_PAT_KEY) || '';
+  }
+  syncGithubFields();
+  window.addEventListener('storage', e => { if (!e.key || e.key.startsWith('/fintool/github_')) syncGithubFields(); });
   // Persist edits immediately (on change), not only after a successful import, so the
   // last token/URL entered is what Refresh, the screenshot importer and Share use.
   ghUrl.addEventListener('change', () => saveGithubSetting(GH_URL_KEY, ghUrl.value));

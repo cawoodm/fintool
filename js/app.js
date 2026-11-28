@@ -6,6 +6,7 @@ import { initImporter, loadDemoData, importFromGithub } from './importer.js';
 import { initScreenshotImporter } from './screenshot.js';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue } from './share.js';
+import { isRejectedToken, tokenFingerprint } from './github.js';
 
 // fromMonth/toMonth are YYYY-MM strings, either may be '' / null (open-ended).
 // '-31' is a deliberate lexical upper bound: string-compares against any real
@@ -665,7 +666,18 @@ function importSharedConfig() {
   const incoming = decodeConfig(location.hash);
   if (!incoming) return;
   clearShareHash();
+  // A token GitHub has already rejected (401) in this browser is never re-imported —
+  // old links/bookmarks kept putting a dead token back.
+  if (incoming.github_pat && isRejectedToken(incoming.github_pat)) {
+    alert(`This link contains a GitHub token that GitHub has already rejected (${tokenFingerprint(incoming.github_pat)}). It was not imported; your saved token is unchanged.`);
+    delete incoming.github_pat;
+  }
   const d = diffConfig(incoming);
+  // Replacing an existing token gets its own, explicit question showing both tokens.
+  if (d.overwrite.includes('github_pat')) {
+    const keep = !confirm(`Replace your saved GitHub token?\n\nSaved:     ${tokenFingerprint(getItem('github_pat'))}\nFrom link: ${tokenFingerprint(incoming.github_pat)}\n\nCancel keeps the saved token.`);
+    if (keep) { delete incoming.github_pat; d.overwrite = d.overwrite.filter(k => k !== 'github_pat'); }
+  }
   if (!d.new.length && !d.overwrite.length) return; // already in sync — don't nag
   const lines = ['Import shared configuration?', ''];
   if (d.new.length) {
@@ -679,7 +691,7 @@ function importSharedConfig() {
   if (!confirm(lines.join('\n'))) return;
   // Never write an empty value into storage (incoming is already filtered by decodeConfig;
   // this guard makes the invariant explicit so a blank can never overwrite a real value).
-  for (const k of Object.keys(incoming)) if (incoming[k]) setItem(k, incoming[k]);
+  for (const k of [...d.new, ...d.overwrite]) if (incoming[k]) setItem(k, incoming[k]);
 }
 
 // Drop the #cfg=… fragment without reloading or adding a history entry
@@ -712,6 +724,8 @@ function wireShareButton() {
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
 document.addEventListener('DOMContentLoaded', async () => {
+  // Ask the browser not to evict our storage (Safari may otherwise clear it under ITP/storage pressure).
+  try { navigator.storage?.persist?.(); } catch { /* unsupported */ }
   const ver = document.getElementById('app-version');
   if (ver && APP_VERSION) { ver.textContent = `v${APP_VERSION}`; ver.title = `FinTool ${APP_VERSION}`; }
   importSharedConfig();

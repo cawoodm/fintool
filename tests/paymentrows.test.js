@@ -199,3 +199,18 @@ describe('token diagnostics', () => {
     expect(r).toMatch(/✓ Can read fintool\/data\/payments.csv on main/);
   });
 });
+
+describe('rejected token memory', () => {
+  it('remembers a 401 token and forgets it after a success', async () => {
+    const { isRejectedToken, appendPayments } = await import('../js/github.js');
+    const loc = { owner: 'o', repo: 'r', branch: 'main', path: '' };
+    const bad = 'github_pat_DEADDEADDEADDEADDEAD';
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, statusText: '', headers: new Headers(), text: async () => '{}' })));
+    await expect(appendPayments(loc, bad, [])).rejects.toBeTruthy();
+    expect(isRejectedToken(bad)).toBe(true);
+    expect(isRejectedToken('github_pat_OTHEROTHEROTHEROTHER')).toBe(false);
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, statusText: '', headers: new Headers(), text: async () => JSON.stringify({ type: 'file', encoding: 'base64', sha: 's', size: 1, content: btoa('Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual\n') }) })));
+    await appendPayments(loc, bad, []).catch(() => {});
+    expect(isRejectedToken(bad)).toBe(false);
+  });
+});

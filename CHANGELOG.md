@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.7)
+
+- Fix: GitHub token kept getting lost/replaced. Import → GitHub now always shows the currently saved token (also across tabs) instead of a copy from page load; importing with an empty token field no longer deletes the saved token; share links ask explicitly before replacing a saved token and never re-import a token GitHub already rejected; the browser is asked to keep storage persistent
+- "Set all categories to" applies immediately — no Apply button or confirm
+- Every Category / SubCategory drop-down has "Other…", which switches it to a text box (▾ returns to the list)
+
 # 28.11.2026 (v0.12.6)
 
 - Screenshot import reads screenshots as soon as they are added — no "Read screenshots" button

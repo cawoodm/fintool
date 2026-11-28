@@ -1,3 +1,4 @@
+import { getItem, setItem } from './storage.js';
 import { parsePayments, appendToCsvText, indexPayments, findDuplicates,
   utf8ToBase64, base64ToUtf8 } from './paymentrows.js';
 
@@ -19,6 +20,29 @@ const API = 'https://api.github.com';
 // copy/paste on phones can add — any of them makes GitHub answer 401.
 export function cleanToken(pat) {
   return String(pat ?? '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
+}
+
+// Tokens GitHub answered 401 for, remembered (as a short hash, not the token) so a
+// share link can't silently restore a dead token. A later success un-rejects it.
+const REJECTED_KEY = 'github_pat_rejected';
+function tokenId(pat) {
+  let h = 5381;
+  for (const c of cleanToken(pat)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+function rejectedIds() {
+  try { return JSON.parse(getItem(REJECTED_KEY) || '[]'); } catch { return []; }
+}
+export function isRejectedToken(pat) {
+  return !!cleanToken(pat) && rejectedIds().includes(tokenId(pat));
+}
+function noteTokenResult(pat, status) {
+  if (!cleanToken(pat)) return;
+  const id = tokenId(pat);
+  const ids = rejectedIds().filter(x => x !== id);
+  if (status === 401) ids.push(id);
+  else if (status >= 400) return; // other errors say nothing about the token itself
+  try { setItem(REJECTED_KEY, JSON.stringify(ids.slice(-20))); } catch { /* storage full/blocked */ }
 }
 
 // Short, recognisable form of a token for error messages: "github_pat_11AA…hlYm (93 chars)".
@@ -101,6 +125,7 @@ async function fetchOne(loc, file, pat) {
   } catch (e) {
     throw new Error(`Can't reach api.github.com while fetching ${file} (${e.message}) — offline, blocked by a content blocker/VPN, or the request was cancelled.`);
   }
+  noteTokenResult(pat, res.status);
   if (res.ok) return res.text();
 
   let body = '';
@@ -164,6 +189,7 @@ async function gh(method, url, pat, body) {
   } catch (e) {
     throw new GithubError(`Can't reach api.github.com (${e.message}) — offline, blocked by a content blocker/VPN, or the request was cancelled.`, { kind: 'network' });
   }
+  noteTokenResult(pat, res.status);
   let text = '';
   try { text = await res.text(); } catch { /* no body */ }
   let json = null;
