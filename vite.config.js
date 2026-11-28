@@ -9,6 +9,27 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // Copy examples/*.csv into dist/examples/ so loadDemoData() can fetch them at runtime
 // from `${BASE_URL}examples/<name>.csv`. In dev, Vite serves project-root files directly,
 // so no plugin work is needed there.
+// Self-host the Tesseract.js worker + WASM core (pinned via package-lock) so no
+// third-party script runs on a page that holds a GitHub token. Copied into
+// vendor/tesseract/ at the project root (gitignored; served by Vite in dev) and
+// into dist/vendor/tesseract/ for builds. Only the LSTM cores are needed.
+const TESS_FILES = [
+  ['tesseract.js/dist/worker.min.js', 'worker.min.js'],
+  ...['', '-simd', '-relaxedsimd'].flatMap(v => [
+    [`tesseract.js-core/tesseract-core${v}-lstm.wasm.js`, `tesseract-core${v}-lstm.wasm.js`],
+  ]),
+];
+function copyTesseract(destRoot) {
+  const out = resolve(destRoot, 'vendor/tesseract');
+  mkdirSync(out, { recursive: true });
+  for (const [src, dst] of TESS_FILES) cpSync(resolve(__dirname, 'node_modules', src), resolve(out, dst));
+}
+const vendorTesseract = {
+  name: 'vendor-tesseract',
+  buildStart() { copyTesseract(__dirname); },
+  closeBundle() { copyTesseract(resolve(__dirname, 'dist')); },
+};
+
 const copyExamples = {
   name: 'copy-examples',
   closeBundle() {
@@ -58,7 +79,7 @@ const pickFreeLoopbackPort = {
 };
 
 export default defineConfig({
-  plugins: [copyExamples, pickFreeLoopbackPort],
+  plugins: [vendorTesseract, copyExamples, pickFreeLoopbackPort],
   server: {
     host: true, // listen on all addresses so other devices on the LAN can connect
     allowedHosts: true, // accept any Host header (e.g. *.ngrok-free.app tunnels)

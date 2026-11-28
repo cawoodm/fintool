@@ -1,3 +1,6 @@
+import { parsePayments, appendToCsvText, indexPayments, findDuplicates,
+  utf8ToBase64, base64ToUtf8 } from './paymentrows.js';
+
 // GitHub directory CSV source.
 //
 // Parses a github.com "tree" (directory) URL and pulls the three FinTool CSVs
@@ -84,4 +87,149 @@ export async function fetchGithubCsvs(url, pat) {
     FILES.map((f) => fetchOne(loc, f, pat))
   );
   return { income, categories, payments };
+}
+
+// ---------------------------------------------------------------------------
+// Write path: append credit-card transactions to a monthly CSV via the
+// Contents API (GET → merge → PUT with blob SHA as optimistic lock).
+// ---------------------------------------------------------------------------
+
+const API_VERSION = '2022-11-28';
+const encPath = p => p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+
+export class GithubError extends Error {
+  constructor(message, { status, kind } = {}) {
+    super(message);
+    this.status = status;
+    this.kind = kind; // 'auth' | 'permission' | 'rate' | 'notfound' | 'conflict' | 'network' | 'review' | 'other'
+  }
+}
+
+async function gh(method, url, pat, body) {
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': API_VERSION,
+  };
+  if (pat) headers.Authorization = `Bearer ${pat}`;
+  if (body) headers['Content-Type'] = 'application/json';
+  let res;
+  try {
+    res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  } catch (e) {
+    throw new GithubError(`Network error talking to GitHub: ${e.message}`, { kind: 'network' });
+  }
+  let json = null;
+  try { json = await res.json(); } catch { /* empty body */ }
+  return { res, json };
+}
+
+function fail(res, json, what) {
+  const msg = json?.message ? ` (${json.message})` : '';
+  if (res.status === 401) return new GithubError(`GitHub rejected the token — it is invalid or expired${msg}. Update it in Import → GitHub.`, { status: 401, kind: 'auth' });
+  if (res.status === 403 || res.status === 429) {
+    if (res.headers.get('x-ratelimit-remaining') === '0' || res.status === 429) {
+      const reset = Number(res.headers.get('x-ratelimit-reset')) * 1000;
+      const when = reset ? ` Try again after ${new Date(reset).toLocaleTimeString()}.` : '';
+      return new GithubError(`GitHub rate limit reached.${when}`, { status: res.status, kind: 'rate' });
+    }
+    return new GithubError(`Permission denied ${what}${msg}. The token needs Contents: read & write on this repo; branch protection may also block direct commits.`, { status: 403, kind: 'permission' });
+  }
+  if (res.status === 404) return new GithubError(`Not found ${what}${msg}. Check owner/repo/branch, and that the token can access this repo.`, { status: 404, kind: 'notfound' });
+  if (res.status === 409) return new GithubError(`Conflict ${what}${msg}.`, { status: 409, kind: 'conflict' });
+  return new GithubError(`GitHub error ${res.status} ${what}${msg}.`, { status: res.status, kind: 'other' });
+}
+
+// Verify the repo is reachable, PRIVATE, and the token can push.
+export async function checkWritableRepo(loc, pat) {
+  if (!pat) throw new GithubError('A GitHub token is required to write. Add one in Import → GitHub.', { kind: 'auth' });
+  const { res, json } = await gh('GET', `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}`, pat);
+  if (!res.ok) throw fail(res, json, `for repo ${loc.owner}/${loc.repo}`);
+  if (!json.private) throw new GithubError(`${loc.owner}/${loc.repo} is public — refusing to write financial data to it.`, { kind: 'permission' });
+  if (json.permissions && !json.permissions.push) throw new GithubError(`Token has no write access to ${loc.owner}/${loc.repo}.`, { kind: 'permission' });
+  return json;
+}
+
+// Returns { sha, text } or null when the file does not exist. Only call after
+// checkWritableRepo so a 404 really means "missing file", not "no access".
+export async function getRepoFile(loc, path, pat) {
+  const url = `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${encPath(path)}?ref=${encodeURIComponent(loc.branch)}`;
+  const { res, json } = await gh('GET', url, pat);
+  if (res.status === 404) return null;
+  if (!res.ok) throw fail(res, json, `reading ${path}`);
+  if (Array.isArray(json) || json.type !== 'file') throw new GithubError(`${path} is not a file.`, { kind: 'other' });
+  if (json.content == null || json.encoding !== 'base64') {
+    throw new GithubError(`${path} is too large for the Contents API (>1 MB). Split the ledger.`, { kind: 'other' });
+  }
+  return { sha: json.sha, text: base64ToUtf8(json.content), size: json.size };
+}
+
+async function putRepoFile(loc, path, pat, { text, sha, message }) {
+  const url = `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${encPath(path)}`;
+  const body = { message, content: utf8ToBase64(text), branch: loc.branch };
+  if (sha) body.sha = sha;
+  const { res, json } = await gh('PUT', url, pat, body);
+  if (res.ok) return json;
+  // Stale SHA: 409, or 422 complaining about sha (file created concurrently).
+  if (res.status === 409 || (res.status === 422 && /sha/i.test(json?.message || ''))) {
+    throw new GithubError('File changed on GitHub since it was read.', { status: res.status, kind: 'conflict' });
+  }
+  throw fail(res, json, `writing ${path}`);
+}
+
+// Path of payments.csv inside the configured data folder.
+export function paymentsPath(loc) {
+  return loc.path ? `${loc.path}/payments.csv` : 'payments.csv';
+}
+
+// Append `records` (payments.csv objects) to payments.csv on GitHub.
+// `rows` are the matching review rows (ISO date + amount); `reviewedCount` is
+// how many data rows the file had when the user reviewed duplicates. Rows
+// appended after that are re-checked for date+amount matches.
+// Existing bytes are preserved: new lines are appended to the raw text.
+// Retries at most 3 times on stale SHA / ambiguous network failure.
+// Returns { text, commitUrl, added, size } where text is the new full file.
+export async function appendPayments(loc, pat, records, { rows = [], reviewedCount = null, message } = {}) {
+  const path = paymentsPath(loc);
+  let lastErr;
+  let pendingBlock = null; // block sent in a PUT whose response was lost
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const file = await getRepoFile(loc, path, pat);
+    if (!file) throw new GithubError(`${path} not found on ${loc.branch}. Import it once via Import → GitHub first.`, { kind: 'notfound' });
+
+    // A previous PUT may have succeeded even though we never saw the response.
+    if (pendingBlock && file.text.endsWith(pendingBlock)) {
+      return { text: file.text, commitUrl: null, added: records.length, size: file.size, path };
+    }
+    pendingBlock = null;
+
+    const existing = parsePayments(file.text);
+    if (reviewedCount != null && existing.length > reviewedCount) {
+      // Rows appended by someone else since review: matches need a fresh review.
+      const fresh = existing.slice(reviewedCount);
+      if (findDuplicates(rows, indexPayments(fresh)).some(d => d.existing.length)) {
+        throw new GithubError(`${path} received matching date+amount rows from elsewhere since you reviewed — review again before saving.`, { kind: 'review' });
+      }
+    }
+
+    const { text, block } = appendToCsvText(file.text, records);
+    try {
+      const json = await putRepoFile(loc, path, pat, {
+        text,
+        sha: file.sha,
+        message: message || `Import ${records.length} transaction${records.length === 1 ? '' : 's'} from screenshot`,
+      });
+      return {
+        text,
+        commitUrl: json?.commit?.html_url || null,
+        added: records.length,
+        size: new TextEncoder().encode(text).length,
+        path,
+      };
+    } catch (e) {
+      if (e.kind === 'conflict') { lastErr = e; continue; }
+      if (e.kind === 'network') { lastErr = e; pendingBlock = block; continue; }
+      throw e;
+    }
+  }
+  throw lastErr || new GithubError('Gave up after repeated conflicts.', { kind: 'conflict' });
 }

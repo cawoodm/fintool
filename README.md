@@ -54,6 +54,19 @@ Every transaction, filterable by source, category, subcategory, date range, and 
 
 ![Payments tab](docs/screenshots/payments.png)
 
+### Screenshot import
+
+The camera button (or pasting an image anywhere on the page) opens the screenshot importer. Screenshots of the banking app's transaction list are OCR'd **locally** with Tesseract.js (WASM in a Web Worker).
+
+1. Choose the **Source** (default `CC`) and **Period** (default: current month). Transactions dated outside the period are skipped.
+2. Paste / pick one or more screenshots; `Today` / `Yesterday` resolve against each image's *Taken on* date (default today).
+3. Scroll through the transactions: edit Date / Text / Amount, set **Category** (required) and optional **SubCategory** (suggested from existing payments), add Notes, or delete with the trash icon. Rows matching an existing payment (or each other) on **date + amount** are flagged as possible duplicates.
+4. **Save to GitHub** appends the rows to `payments.csv` in the folder configured under Import → GitHub (token needs Contents read & write; repo must be private), then loads the updated file into the app and reloads.
+
+Rows are appended to the raw file text, so existing bytes (BOM, CRLF, quoting) are untouched. Writes use the blob SHA as an optimistic lock: on conflict the file is refetched and re-appended (max 3 retries); if a concurrent write added a date+amount match you're asked to review again; after a lost response the file is checked before retrying so nothing is appended twice. Foreign amounts (`EUR 16.87`) and locations go to Notes.
+
+Only the saved CSV rows go to GitHub — never the image or OCR text. The Tesseract worker and WASM core are self-hosted (`vendor/tesseract/`, copied from `node_modules` at build); only the English language data (~10 MB, data not code) is fetched from jsDelivr on first use.
+
 ### Chat
 
 Pick which datasets the model sees (Payments / Categories / Income), watch the live token estimate update as you type, send. Conversations persist across reloads. Changing the Date Range or dataset selection drops an inline notice in the log instead of wiping history.
@@ -116,6 +129,11 @@ js/
 ├── charts.js     thin Chart.js wrappers; mount() destroys before re-create
 ├── chat.js       browser → Anthropic; multi-turn messages[], cache_control, count_tokens preview
 ├── importer.js   modal + drag-and-drop CSV importer; header validation per type
+├── screenshot.js screenshot importer UI (paste → OCR → categorise → append to payments.csv)
+├── ocr.js        Tesseract.js worker + canvas preprocessing (grayscale, dark-mode invert)
+├── ccparser.js   layout-aware parser: OCR words → transactions (date headings, amount column)
+├── paymentrows.js screenshot rows → payments.csv records, validation, date+amount duplicates, CSV append
+├── github.js     Contents API: read CSVs; append to payments.csv with SHA-conflict retry
 └── storage.js    localStorage wrapper, every key prefixed with /fintool/
 ```
 

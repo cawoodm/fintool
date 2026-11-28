@@ -1,6 +1,7 @@
 # Node / Vite
 node_modules/
 dist/
+vendor/tesseract/
 .vite/
 
 # Personal financial data — never commit (also covers a `data` symlink, not just a dir)

@@ -50,6 +50,8 @@ export function renderTable(container, rows, columns, opts = {}) {
   let globalQ = '';
   let extraFilter = opts.extraFilter || null;
   const colFilters = {};
+  // On narrow screens rows render as cards (see styles.css); this column is the card's heading.
+  const titleKey = (columns.find(c => c.cardTitle) || columns[0]).key;
 
   const table = document.createElement('table');
   table.className = 'data';
@@ -128,6 +130,8 @@ export function renderTable(container, rows, columns, opts = {}) {
       for (const c of columns) {
         const td = document.createElement('td');
         td.classList.add(`col-${c.key}`);
+        td.dataset.label = c.label; // shown as the field label in card layout
+        if (c.key === titleKey) td.classList.add('card-title');
         const raw = r[c.key];
         let txt = '';
         if (c.format) txt = c.format(raw, r);
@@ -149,6 +153,7 @@ export function renderTable(container, rows, columns, opts = {}) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = columns.length;
+      td.className = 'more-rows';
       td.textContent = `… ${out.length - CAP} more rows hidden (refine filters to see them)`;
       td.style.textAlign = 'center';
       td.style.color = 'var(--muted)';

@@ -3,6 +3,7 @@ import { renderTable } from './tables.js';
 import { lineBankBalance, barIncomeVsExpenses, pieExpensesByCategory, stackedBarCategoriesByMonth, lineIncomeExpensesBalance, PALETTE, setChartColors } from './charts.js';
 import { initChat, noteContextChange, recomputeCostPreview } from './chat.js';
 import { initImporter, loadDemoData, importFromGithub } from './importer.js';
+import { initScreenshotImporter } from './screenshot.js';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue } from './share.js';
 
@@ -218,7 +219,7 @@ function renderPaymentsTab() {
   const columns = [
     { key: 'source', label: 'Source', type: 'string' },
     { key: 'date', label: 'Date', type: 'date' },
-    { key: 'text', label: 'Text', type: 'string' },
+    { key: 'text', label: 'Text', type: 'string', cardTitle: true },
     { key: 'amount', label: 'Amount', type: 'number', decimals: 2, colorPositive: true },
     { key: 'category', label: 'Category', type: 'string' },
     { key: 'subCategory', label: 'SubCategory', type: 'string' },
@@ -708,5 +709,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireDemoButton();
   wireShareButton();
   wireRefreshButton();
+  initScreenshotImporter();
   await main(open);
 });
