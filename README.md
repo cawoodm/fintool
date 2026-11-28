@@ -59,7 +59,7 @@ Every transaction, filterable by source, category, subcategory, date range, and 
 The camera button (or pasting an image anywhere on the page) opens the screenshot importer. Screenshots of the banking app's transaction list are OCR'd **locally** with Tesseract.js (WASM in a Web Worker).
 
 1. Choose the **Source** (default `CC`) and **Period** (default: current month). Transactions dated outside the period are skipped.
-2. Paste / pick one or more screenshots; `Today` / `Yesterday` resolve against each image's *Taken on* date (default today).
+2. Paste / pick one or more screenshots — each is read immediately. `Today` / `Yesterday` resolve against each image's *Taken on* date (default today); changing it, or the Period, re-parses without re-running OCR. Removing a screenshot removes its transactions.
 3. Scroll through the transactions: edit Date / Text / Amount, optionally pick a **Category** and **SubCategory** (drop-downs of the values already used in payments.csv; the SubCategory list follows the Category — or use *Set all categories to …*), add Notes, or delete with the trash icon. Rows matching an existing payment (or each other) on **date + amount** are flagged as possible duplicates.
 4. **Save to GitHub** appends the rows to `payments.csv` in the folder configured under Import → GitHub (token needs Contents read & write; repo must be private), then loads the updated file into the app and reloads.
 

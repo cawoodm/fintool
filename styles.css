@@ -312,6 +312,7 @@ td.pos { color: var(--pos); }
 .cc-file { display: none; }
 .cc-images { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
 .cc-image { display: flex; flex-direction: column; gap: 6px; width: 150px; }
+.cc-image-state { font-size: 12px; color: var(--muted); }
 .cc-image img { width: 150px; max-height: 260px; object-fit: contain; object-position: top; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
 .cc-controls { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 8px; }
 .cc-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); min-width: 0; }

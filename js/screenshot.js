@@ -51,8 +51,8 @@ const today = () => isoDate(new Date());
 const thisMonth = () => today().slice(0, 7);
 
 const state = {
-  images: [],       // { blob, url, captureDate, done }
-  rows: [],         // { date, text, amount, category, subcategory, notes, warnings, pending }
+  images: [],       // { blob, url, captureDate, done, failed, ocr, outside }
+  rows: [],         // { date, text, amount, category, subcategory, notes, warnings, pending, img }
   existing: [],     // payments.csv rows (for duplicates + category lists)
   existingIndex: new Map(),
   reviewedCount: null, // number of payments rows when duplicates were computed (GitHub only)
@@ -60,6 +60,7 @@ const state = {
   worker: null,
   busy: false,
   run: 0,
+  period: null, // last applied Period (to revert a cancelled change)
 };
 
 let modal;
@@ -120,25 +121,94 @@ async function loadGithubExisting() {
 }
 
 // --- images ----------------------------------------------------------------
+//
+// Screenshots are read as soon as they are added (no extra button). Each image keeps
+// its OCR result, so changing its "Taken on" date or the Period just re-parses it.
 
 function addImages(files) {
   const imgs = [...files].filter(f => /^image\/(png|jpe?g|webp)$/i.test(f.type));
   for (const blob of imgs) {
-    state.images.push({ blob, url: URL.createObjectURL(blob), captureDate: today(), done: false });
+    state.images.push({ blob, url: URL.createObjectURL(blob), captureDate: today(), done: false, ocr: null });
   }
-  if (imgs.length) renderImages();
+  if (!imgs.length) return;
+  renderImages();
+  processQueue();
+}
+
+const imageRows = im => state.rows.filter(r => r.img === im);
+const isEdited = r => r.category || r.subcategory;
+
+function removeImage(im) {
+  if (imageRows(im).some(isEdited) && !confirm('Remove this screenshot and its transactions (including the categories you set)?')) return;
+  URL.revokeObjectURL(im.url);
+  state.images.splice(state.images.indexOf(im), 1);
+  state.rows = state.rows.filter(r => r.img !== im);
+  renderImages();
+  renderRows();
+  if (state.busy && !im.done) setStatus('Screenshot removed.');
+}
+
+function changeCaptureDate(im, value) {
+  im.captureDate = value;
+  if (!im.done || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+  replaceImageRows(im);
+  renderRows();
 }
 
 function renderImages() {
   $.images.replaceChildren(...state.images.map((im, i) => el('div', { class: 'cc-image' },
     el('img', { src: im.url, alt: `Screenshot ${i + 1}` }),
     el('label', { class: 'cc-field' }, 'Taken on',
-      el('input', { type: 'date', value: im.captureDate, disabled: im.done,
-        oninput: e => { im.captureDate = e.target.value; } })),
-    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Remove',
-      onclick: () => { URL.revokeObjectURL(im.url); state.images.splice(i, 1); renderImages(); } }),
+      el('input', { type: 'date', value: im.captureDate,
+        onchange: e => changeCaptureDate(im, e.target.value) })),
+    el('div', { class: 'cc-image-state', textContent: im.done ? `${imageRows(im).length} transaction${imageRows(im).length === 1 ? '' : 's'}` : (im.failed ? 'Not read' : 'Waiting…') }),
+    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Remove', onclick: () => removeImage(im) }),
   )));
-  $.run.disabled = state.busy || !state.images.some(im => !im.done);
+}
+
+// Parse an image's stored OCR result into review rows for the current Period.
+function parseImage(im) {
+  const period = $.period.value;
+  const opts = { captureDate: im.captureDate, currency: BILLED_CURRENCY };
+  const { transactions } = parseScreenshot(im.ocr, opts);
+  const inPeriod = transactions.filter(t => t.date.startsWith(period));
+  im.outside = transactions.length - inPeriod.length;
+  return inPeriod.map(t => ({ ...fromParsed(t), img: im }));
+}
+
+// Replace an image's rows in place (keeps their position among the other rows).
+function replaceImageRows(im) {
+  const fresh = parseImage(im);
+  const at = state.rows.findIndex(r => r.img === im);
+  state.rows = state.rows.filter(r => r.img !== im);
+  state.rows.splice(at < 0 ? state.rows.length : at, 0, ...fresh);
+}
+
+// Period changed: re-parse every screenshot (manually added rows are kept).
+function changePeriod() {
+  const read = state.images.filter(im => im.done);
+  if (read.length) {
+    if (state.rows.some(r => r.img && isEdited(r)) &&
+        !confirm('Changing the period re-reads the screenshots and resets the categories you set on their transactions. Continue?')) {
+      $.period.value = state.period;
+      return;
+    }
+    for (const im of read) replaceImageRows(im);
+    renderImages();
+    reportCounts();
+  }
+  state.period = $.period.value;
+  renderRows();
+}
+
+function reportCounts() {
+  const n = state.rows.filter(r => r.img).length;
+  const outside = state.images.reduce((s, im) => s + (im.done ? im.outside || 0 : 0), 0);
+  const skipped = outside ? ` ${outside} outside ${$.period.value} skipped.` : '';
+  setStatus(n
+    ? `${n} transaction${n === 1 ? '' : 's'} from ${state.images.filter(im => im.done).length} screenshot(s).${skipped} Set categories, delete what you don't want, then save.`
+    : `No transactions in ${$.period.value} recognised.${skipped} Add rows manually or try a clearer screenshot.`,
+  n ? '' : 'err');
 }
 
 // --- OCR -------------------------------------------------------------------
@@ -155,26 +225,24 @@ function ocrIdle() {
 async function cancelOcr() {
   const w = state.worker;
   state.run++;
+  for (const im of state.images) if (!im.done) im.failed = true;
   ocrIdle();
-  setStatus('OCR cancelled.', 'err');
+  setStatus('OCR cancelled. Add a screenshot again to retry.', 'err');
   try { await w?.terminate(); } catch { /* ignore */ }
 }
 
-async function runOcr() {
-  const period = $.period.value;
-  if (!/^\d{4}-\d{2}$/.test(period)) { setStatus('Choose a period (month).', 'err'); return; }
-  if (state.images.some(im => !im.done && !/^\d{4}-\d{2}-\d{2}$/.test(im.captureDate))) {
-    setStatus('Set the "Taken on" date for every screenshot.', 'err');
-    return;
-  }
+// Read every screenshot that hasn't been read yet, one at a time, with one worker.
+// Images added while this runs are picked up by the same loop.
+async function processQueue() {
+  if (state.busy) return;
+  for (const im of state.images) im.failed = false;
+  if (!state.images.some(im => !im.done)) return;
+  if (!/^\d{4}-\d{2}$/.test($.period.value)) { setStatus('Choose a period (month) first.', 'err'); return; }
   state.busy = true;
-  $.run.disabled = true;
   $.save.disabled = true;
   $.cancel.hidden = false;
   $.progress.hidden = false;
   const myRun = ++state.run;
-  const found = [];
-  let outside = 0;
   try {
     setStatus('Loading OCR engine (first run downloads ~10 MB language data)…');
     const [{ createOcrWorker, recognize }] = await Promise.all([import('./ocr.js'), loadGithubExisting()]);
@@ -183,46 +251,42 @@ async function runOcr() {
     });
     if (myRun !== state.run) { worker.terminate(); return; }
     state.worker = worker;
-    const todo = state.images.filter(im => !im.done);
-    for (const [n, im] of todo.entries()) {
-      if (myRun !== state.run) return;
-      setStatus(`Reading screenshot ${n + 1} of ${todo.length}…`);
+    let im;
+    while ((im = state.images.find(x => !x.done && !x.failed))) {
+      const num = state.images.indexOf(im) + 1;
+      setStatus(`Reading screenshot ${num} of ${state.images.length}…`);
       $.progress.value = 0;
-      const opts = { captureDate: im.captureDate, currency: BILLED_CURRENCY };
       let ocr = await recognize(worker, im.blob);
-      let { transactions } = parseScreenshot(ocr, opts);
-      if (!transactions.length) {
-        setStatus(`Retrying screenshot ${n + 1} with alternate preprocessing…`);
+      if (myRun !== state.run) return;
+      if (!parseScreenshot(ocr, { captureDate: im.captureDate, currency: BILLED_CURRENCY }).transactions.length) {
+        setStatus(`Retrying screenshot ${num} with alternate preprocessing…`);
         const alt = await recognize(worker, im.blob, { variant: 1 });
-        const altTx = parseScreenshot(alt, opts).transactions;
-        if (altTx.length) { ocr = alt; transactions = altTx; }
+        if (myRun !== state.run) return;
+        if (parseScreenshot(alt, { captureDate: im.captureDate, currency: BILLED_CURRENCY }).transactions.length) ocr = alt;
       }
-      $.raw.append(el('details', {},
-        el('summary', { textContent: `Raw OCR text — screenshot ${state.images.indexOf(im) + 1}` }),
-        el('pre', { textContent: ocr.text })));
-      for (const t of transactions) {
-        if (!t.date.startsWith(period)) { outside++; continue; }
-        found.push(fromParsed(t));
-      }
+      if (!state.images.includes(im)) continue; // removed while it was being read
+      im.ocr = ocr;
       im.done = true;
+      $.raw.append(el('details', {},
+        el('summary', { textContent: `Raw OCR text — screenshot ${num}` }),
+        el('pre', { textContent: ocr.text })));
+      state.rows.push(...parseImage(im));
+      renderImages();
+      renderRows();
     }
+    reportCounts();
   } catch (e) {
-    if (myRun === state.run) setStatus(`OCR failed: ${e.message}`, 'err');
-    found.length = 0;
+    if (myRun === state.run) {
+      for (const im of state.images) if (!im.done) im.failed = true;
+      setStatus(`OCR failed: ${e.message}`, 'err');
+    }
   } finally {
     if (myRun === state.run) {
       try { await state.worker?.terminate(); } catch { /* already gone */ }
       ocrIdle();
+      renderRows();
     }
   }
-  if (myRun !== state.run || $.status.classList.contains('err') && !found.length) { renderRows(); return; }
-  state.rows.push(...found);
-  const skipped = outside ? ` ${outside} outside ${period} skipped.` : '';
-  setStatus(found.length
-    ? `Found ${found.length} transaction${found.length === 1 ? '' : 's'}.${skipped} Set categories, delete what you don't want, then save.`
-    : `No transactions in ${period} recognised.${skipped} Add rows manually or try a clearer screenshot.`,
-  found.length ? '' : 'err');
-  renderRows();
 }
 
 // Parsed screenshot transaction → review row.
@@ -417,10 +481,9 @@ function build() {
     onchange: e => { addImages(e.target.files); e.target.value = ''; } });
   $ = {
     source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => updateSummary() }),
-    period: el('input', { type: 'month', value: thisMonth(), required: true, oninput: () => renderRows() }),
+    period: el('input', { type: 'month', value: thisMonth(), required: true, onchange: () => changePeriod() }),
     sourceList: el('datalist', { id: 'cc-sources' }),
     images: el('div', { class: 'cc-images' }),
-    run: el('button', { type: 'button', class: 'btn-primary', textContent: 'Read screenshots', disabled: true, onclick: runOcr }),
     cancel: el('button', { type: 'button', class: 'btn-ghost', textContent: 'Cancel', hidden: true, onclick: cancelOcr }),
     progress: el('progress', { max: 1, value: 0, hidden: true, class: 'cc-progress' }),
     status: el('div', { class: 'cc-status', role: 'status', 'aria-live': 'polite' }),
@@ -447,7 +510,7 @@ function build() {
     ondragover: e => { e.preventDefault(); e.stopPropagation(); },
     ondrop: e => { e.preventDefault(); e.stopPropagation(); addImages(e.dataTransfer.files); } },
   el('div', { class: 'zone-title', textContent: 'Paste a screenshot (Ctrl/⌘+V)' }),
-  el('div', { class: 'zone-hint', textContent: 'or tap to choose / drop PNG or JPEG images' }),
+  el('div', { class: 'zone-hint', textContent: 'or tap to choose / drop PNG or JPEG images — they are read straight away' }),
   fileInput);
 
   $.review.append(
@@ -473,7 +536,7 @@ function build() {
         el('label', { class: 'cc-field' }, 'Period', $.period)),
       drop,
       $.images,
-      el('div', { class: 'cc-controls' }, $.run, $.cancel, $.progress),
+      el('div', { class: 'cc-controls' }, $.cancel, $.progress),
       $.status,
       $.warn,
       $.raw,
@@ -482,6 +545,7 @@ function build() {
   );
   modal.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   document.body.append(modal);
+  state.period = $.period.value;
   loadLocalExisting();
 }
 

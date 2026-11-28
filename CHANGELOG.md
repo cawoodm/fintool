@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.6)
+
+- Screenshot import reads screenshots as soon as they are added — no "Read screenshots" button
+- Changing a screenshot's "Taken on" date or the Period re-parses it instantly; removing a screenshot removes its transactions
+
 # 28.11.2026 (v0.12.5)
 
 - Import → GitHub: "Test token" button reports whether GitHub accepts the token, write access and whether payments.csv is readable
