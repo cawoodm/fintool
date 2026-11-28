@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.13.2)
+
+- SGKB: when OCR drops the decimal point (e.g. "+3000" for "+ 30.00"), the amount is restored from SGKB's fixed two decimals (→ -30.00, money in) and flagged for checking, instead of being left empty
+
 # 28.11.2026 (v0.13.1)
 
 - SGKB sign handling made explicit: "+" (money in) is saved negative and "−" (money out) positive, matching payments.csv; an amount whose sign OCR didn't recognise is flagged instead of silently treated as money out

@@ -286,12 +286,22 @@ function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currenc
       txs.push(current);
       continue;
     }
-    // Payee with something amount-like on the right that doesn't parse (e.g. "+3000" for
-    // "+ 30.00"): keep the transaction but leave the amount for the user to fill in.
+    // Payee with something amount-like on the right that doesn't parse — typically OCR
+    // dropped the decimal point ("+3000" for "+ 30.00"). SGKB always shows exactly two
+    // decimals, so the last two digits are the cents; the row is flagged for checking.
     const tail = words.filter(w => w.x0 >= profile.amountColumnMinX * width).map(w => w.text).join(' ');
-    if (/^[+\-−–]\s*[\d'’.,]+$/.test(tail)) {
+    const tm = tail.match(/^([+\-−–])\s*([\d'’.,]+)$/);
+    if (tm) {
       const leftText = joinText(words.filter(w => w.x0 < profile.amountColumnMinX * width));
-      current = { merchant: leftText, amount: '', date: '', details: '', warnings: [`Amount unreadable ("${tail}") — please enter it`] };
+      const digits = tm[2].replace(/\D/g, '');
+      let amount = '';
+      let warning = `Amount unreadable ("${tail}") — please enter it`;
+      if (digits.length >= 3) {
+        const value = `${Number(digits.slice(0, -2))}.${digits.slice(-2)}`;
+        amount = sgkbAmount({ sign: tm[1] === '+' ? '+' : '-', value });
+        warning = `Decimal point not read ("${tail}") — assumed ${tm[1] === '+' ? '+' : '−'} ${value}; check it`;
+      }
+      current = { merchant: leftText, amount, date: '', details: '', warnings: [warning] };
       txs.push(current);
       continue;
     }

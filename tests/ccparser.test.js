@@ -178,7 +178,7 @@ describe('parseScreenshot — SGKB account layout', () => {
     expect(transactions.map(t => [t.date, t.amount, t.merchant])).toEqual([
       ['2026-11-27', '1000.00', 'Inland Zahlung E-Banking Hans Muster'],
       ['2026-11-18', '-6840.50', 'Zahlungseingang ACME AG'],
-      ['2026-11-16', '', 'TWINT-Gutschrift Erika Beispiel'],
+      ['2026-11-16', '-30.00', 'TWINT-Gutschrift Erika Beispiel'],
       ['2026-11-05', '40.00', 'TWINT-Belastung Kiosk'],
       ['2026-11-04', '12.50', 'TWINT-Belastung No Sign Shop'],
       ['2026-11-03', '7.25', 'TWINT-Belastung Unicode Minus'],
@@ -197,8 +197,21 @@ describe('parseScreenshot — SGKB account layout', () => {
     expect(t.warnings.join()).toMatch(/Sign .* not recognised/);
   });
 
-  it('keeps an unreadable amount empty with a warning instead of guessing', () => {
-    expect(transactions[2].warnings.join()).toMatch(/Amount unreadable \("\+3000"\)/);
+  it('restores a dropped decimal point ("+3000" → money in 30.00) and flags it', () => {
+    expect(transactions[2].amount).toBe('-30.00');
+    expect(transactions[2].warnings.join()).toMatch(/Decimal point not read \("\+3000"\) — assumed \+ 30\.00/);
+  });
+
+  it('leaves the amount empty when too few digits were read to place the decimal point', () => {
+    const w = [
+      ...line(100, 'Short Read', '+5'),
+      ...line(156, '2.11.2026 • TWINT-Gutschrift'),
+      ...line(232, 'Other Payee', '-1.00'),
+      ...line(288, '1.11.2026 • TWINT-Belastung'),
+    ];
+    const r = parseScreenshot({ words: w, width: W2, height: H2 }, { captureDate: '2026-11-28' });
+    expect(r.transactions[0].amount).toBe('');
+    expect(r.transactions[0].warnings.join()).toMatch(/Amount unreadable/);
   });
 
   it('still uses the card layout for card screenshots', () => {
