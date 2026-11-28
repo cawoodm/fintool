@@ -136,3 +136,55 @@ describe('groupRows', () => {
     expect(rows.map(r => r.words.map(w => w.text).join(' '))).toEqual(['A B 1.00', 'C']);
   });
 });
+
+describe('parseScreenshot — SGKB account layout', () => {
+  // Synthetic equivalent of the SGKB app list (fictional payees).
+  const W2 = 1290, H2 = 2796;
+  const line = (y, left, right) => {
+    const out = [];
+    let x = 80;
+    for (const t of left.split(' ')) { out.push({ text: t, x0: x, y0: y, x1: x + t.length * 22, y1: y + 40 }); x += t.length * 22 + 14; }
+    if (right) {
+      out.push({ text: right, x0: 920, y0: y + 2, x1: 1100, y1: y + 42 });
+      out.push({ text: '>', x0: 1175, y0: y + 2, x1: 1195, y1: y + 42 });
+    }
+    return out;
+  };
+  const words = [
+    ...line(457, 'Transaktionen (Test Account)'),
+    ...line(618, 'November 2026'),
+    ...line(717, 'Hans Muster', "-1'000.00"),
+    ...line(773, '27.11.2026 e Inland Zahlung E-Banking / Re...'),
+    ...line(849, 'ACME AG', '+6\'840.50'),
+    ...line(905, '18.11.2026 * Zahlungseingang / Ref.-Nr. 185...'),
+    ...line(981, 'Erika Beispiel', '+3000'),
+    ...line(1037, '16.11.2026 » TWINT-Gutschrift'),
+    ...line(1113, 'Kiosk', '-40.00'),
+    ...line(1169, '5.11.2026 TWINT-Belastung'),
+    ...line(1245, 'Cut Off Payee', '-9.90'), // no date line visible → not imported
+  ];
+  const { transactions, layout, source } = parseScreenshot({ words, width: W2, height: H2 }, { captureDate: '2026-11-28' });
+
+  it('detects the layout and source', () => {
+    expect(layout).toBe('sgkb');
+    expect(source).toBe('SGKB');
+  });
+
+  it('takes the date from the second line, flips signs to the payments.csv convention and joins text', () => {
+    expect(transactions.map(t => [t.date, t.amount, t.merchant])).toEqual([
+      ['2026-11-27', '1000.00', 'Inland Zahlung E-Banking Hans Muster'],
+      ['2026-11-18', '-6840.50', 'Zahlungseingang ACME AG'],
+      ['2026-11-16', '', 'TWINT-Gutschrift Erika Beispiel'],
+      ['2026-11-05', '40.00', 'TWINT-Belastung Kiosk'],
+    ]);
+  });
+
+  it('keeps an unreadable amount empty with a warning instead of guessing', () => {
+    expect(transactions[2].warnings.join()).toMatch(/Amount unreadable \("\+3000"\)/);
+  });
+
+  it('still uses the card layout for card screenshots', () => {
+    const r = parseScreenshot({ words: words.length ? [] : [], width: W, height: H }, { captureDate: '2026-11-27' });
+    expect(r.layout).toBe('card');
+  });
+});

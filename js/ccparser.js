@@ -139,9 +139,27 @@ function cleanMerchant(s) {
 }
 
 // Main entry. Returns { transactions: [...], rows } — rows for debugging.
-export function parseScreenshot({ words, width, height }, { captureDate, currency = 'CHF', profile = DEFAULT_PROFILE } = {}) {
+export function parseScreenshot(ocr, opts = {}) {
+  const rows = groupRows(ocr.words);
+  if (detectLayout(rows) === 'sgkb') return parseSgkb(ocr, rows, opts);
+  return parseCard(ocr, rows, opts);
+}
+
+// --- layout detection --------------------------------------------------------
+
+// SGKB (St.Galler Kantonalbank) account list: the line under each payee starts with the
+// booking date, e.g. "27.11.2026 • Inland Zahlung E-Banking / Re…".
+const SGKB_DATE_LINE = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\b\s*(?:[•·*»«¢e°o.,-]\s+)?(.*)$/;
+
+export function detectLayout(rows) {
+  const dateLines = rows.filter(r => SGKB_DATE_LINE.test(joinText(r.words))).length;
+  return dateLines >= 2 ? 'sgkb' : 'card';
+}
+
+// --- card app layout (date headings → merchant + amount → secondary) -------
+
+function parseCard({ width, height }, rows, { captureDate, currency = 'CHF', profile = DEFAULT_PROFILE } = {}) {
   if (!captureDate) throw new Error('captureDate is required');
-  const rows = groupRows(words);
   const heights = rows.map(r => r.y1 - r.y0).sort((a, b) => a - b);
   const lineH = heights.length ? heights[Math.floor(heights.length / 2)] : 20;
 
@@ -213,5 +231,77 @@ export function parseScreenshot({ words, width, height }, { captureDate, currenc
   }
 
   const transactions = txs.map(({ _y1, _raw, _secondaryDone, _secondaryLines, ...t }) => t);
-  return { transactions, rows: rows.map(r => joinText(r.words)) };
+  return { transactions, layout: 'card', source: null, rows: rows.map(r => joinText(r.words)) };
+}
+
+// --- SGKB account layout ------------------------------------------------------
+//
+//   Hans Muster                             - 1'000.00  >
+//   27.11.2026 • Inland Zahlung E-Banking / Re…
+//
+// Outgoing ("-") amounts are stored positive and incoming ("+") negative, matching the
+// existing SGKB rows in payments.csv. Text is "<descriptor> <payee>" like the bank export.
+
+const CHEVRON = /^[>›»)\]}|]+$/;
+
+// Drop truncated tail ("Re...", "185…", "...") and trailing separators.
+function stripTruncation(s) {
+  return s.replace(/\s*\S*(?:\.{3}|…)$/, '')
+    .replace(/[\s/•·*-]*Ref\.?-?Nr\.?$/i, '') // reference label whose number was cut off
+    .replace(/[\s/•·*-]+$/, '').trim();
+}
+
+function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currency = 'CHF' } = {}) {
+  const txs = [];
+  let current = null;
+  for (const row of rows) {
+    const words = row.words.slice();
+    while (words.length && CHEVRON.test(words.at(-1).text)) words.pop(); // row chevron
+    if (!words.length) continue;
+    const full = joinText(words);
+    const dm = full.match(SGKB_DATE_LINE);
+    if (dm) {
+      if (current && !current.date) {
+        const d = new Date(Number(dm[3]), Number(dm[2]) - 1, Number(dm[1]));
+        if (d.getDate() === Number(dm[1])) current.date = isoDate(d);
+        current.details = stripTruncation(dm[4] || '');
+        if (row.y1 >= profile.bottomEdge * height) current.warnings.push('Row touches bottom edge — may be truncated');
+      }
+      current = null;
+      continue;
+    }
+    const { left, amount, amountText } = splitRow({ ...row, words }, width, profile);
+    if (amount && left) {
+      current = {
+        merchant: left, amount: amount.refund ? `-${amount.value}` : amount.value,
+        date: '', details: '', warnings: [],
+      };
+      txs.push(current);
+      continue;
+    }
+    // Payee with something amount-like on the right that doesn't parse (e.g. "+3000" for
+    // "+ 30.00"): keep the transaction but leave the amount for the user to fill in.
+    const tail = words.filter(w => w.x0 >= profile.amountColumnMinX * width).map(w => w.text).join(' ');
+    if (/^[+\-−–]\s*[\d'’.,]+$/.test(tail)) {
+      const leftText = joinText(words.filter(w => w.x0 < profile.amountColumnMinX * width));
+      current = { merchant: leftText, amount: '', date: '', details: '', warnings: [`Amount unreadable ("${tail}") — please enter it`] };
+      txs.push(current);
+      continue;
+    }
+    current = null; // title, month heading, etc.
+  }
+  const transactions = txs
+    .filter(t => t.date) // never invent a date
+    .map(t => ({
+      date: t.date,
+      merchant: [t.details, t.merchant].filter(Boolean).join(' '),
+      amount: t.amount,
+      currency,
+      original_amount: '',
+      original_currency: '',
+      details: '',
+      status: 'posted',
+      warnings: t.warnings,
+    }));
+  return { transactions, layout: 'sgkb', source: 'SGKB', rows: rows.map(r => joinText(r.words)) };
 }

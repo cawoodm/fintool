@@ -162,7 +162,7 @@ function renderImages() {
     el('label', { class: 'cc-field' }, 'Taken on',
       el('input', { type: 'date', value: im.captureDate,
         onchange: e => changeCaptureDate(im, e.target.value) })),
-    el('div', { class: 'cc-image-state', textContent: im.done ? `${imageRows(im).length} transaction${imageRows(im).length === 1 ? '' : 's'}` : (im.failed ? 'Not read' : 'Waiting…') }),
+    el('div', { class: 'cc-image-state', textContent: im.done ? `${im.layout === 'sgkb' ? 'SGKB · ' : ''}${imageRows(im).length} transaction${imageRows(im).length === 1 ? '' : 's'}` : (im.failed ? 'Not read' : 'Waiting…') }),
     el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Remove', onclick: () => removeImage(im) }),
   )));
 }
@@ -171,10 +171,12 @@ function renderImages() {
 function parseImage(im) {
   const period = $.period.value;
   const opts = { captureDate: im.captureDate, currency: BILLED_CURRENCY };
-  const { transactions } = parseScreenshot(im.ocr, opts);
+  const { transactions, source, layout } = parseScreenshot(im.ocr, opts);
+  im.layout = layout;
   const inPeriod = transactions.filter(t => t.date.startsWith(period));
   im.outside = transactions.length - inPeriod.length;
-  return inPeriod.map(t => ({ ...fromParsed(t), img: im }));
+  // A recognised bank layout fixes the Source (e.g. SGKB); otherwise the Source field applies.
+  return inPeriod.map(t => ({ ...fromParsed(t), img: im, source: source || '' }));
 }
 
 // Replace an image's rows in place (keeps their position among the other rows).
@@ -333,6 +335,7 @@ function flagsFor() {
       const o = state.rows[dups[i].batch[0]];
       f.push({ kind: 'dup', text: `Possible duplicate of #${dups[i].batch[0] + 1}: ${isoToEu(o.date)} · ${fmtAmount(o.amount)}` });
     }
+    if (r.source) f.push({ kind: 'info', text: `Source: ${r.source}` });
     if (r.pending) f.push({ kind: 'warn', text: 'Pending' });
     for (const w of r.warnings) f.push({ kind: 'warn', text: w });
     return f;
@@ -493,7 +496,10 @@ async function save() {
   const bad = state.rows.findIndex(r => validateRow(r, { period }).length);
   if (bad >= 0) { setStatus(`Transaction #${bad + 1} needs fixing before saving.`, 'err'); return; }
   const dupCount = findDuplicates(state.rows, state.existingIndex).filter(d => d.existing.length || d.batch.length).length;
-  const msg = `Append ${state.rows.length} transaction${state.rows.length === 1 ? '' : 's'} (source ${source}) to ${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}?`
+  const srcCounts = {};
+  for (const r of state.rows) { const k = r.source || source; srcCounts[k] = (srcCounts[k] || 0) + 1; }
+  const srcText = Object.entries(srcCounts).map(([k, n]) => `${n} ${k}`).join(', ');
+  const msg = `Append ${state.rows.length} transaction${state.rows.length === 1 ? '' : 's'} (${srcText}) to ${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}?`
     + (dupCount ? `\n\n${dupCount} flagged as possible duplicate${dupCount === 1 ? '' : 's'} will be saved too.` : '');
   if (!confirm(msg)) return;
 
@@ -502,11 +508,11 @@ async function save() {
   setStatus('Saving to GitHub…');
   try {
     await checkWritableRepo(loc, pat);
-    const records = state.rows.map(r => toPaymentRecord(r, source));
+    const records = state.rows.map(r => toPaymentRecord(r, r.source || source));
     const res = await appendPayments(loc, pat, records, {
       rows: state.rows,
       reviewedCount: state.reviewedCount,
-      message: `Import ${records.length} ${source} transaction${records.length === 1 ? '' : 's'} for ${period}`,
+      message: `Import ${records.length} transaction${records.length === 1 ? '' : 's'} (${srcText}) for ${period}`,
     });
     // Load the new file straight into the app (same slot Import → GitHub fills).
     setItem('payments.csv', res.text);

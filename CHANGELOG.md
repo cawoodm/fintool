@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.13.0)
+
+- Screenshot import recognises the SGKB (St.Galler Kantonalbank) account list: date from the line under each payee, Text = "<descriptor> <payee>", outgoing amounts positive / incoming negative (as in existing SGKB rows), and those transactions get Source SGKB automatically
+- An amount OCR can't read reliably (e.g. "+3000" for "+ 30.00") is left empty and flagged instead of guessed
+
 # 28.11.2026 (v0.12.10)
 
 - Screenshot import puts all recognised text (merchant, location/descriptor, foreign amount) into Text; Notes is left empty

@@ -360,6 +360,7 @@ td.pos { color: var(--pos); }
 .cc-flag.err { background: #fee2e2; color: #b91c1c; }
 .cc-flag.dup { background: #fef3c7; color: #92400e; }
 .cc-flag.warn { background: #e0e7ff; color: #3730a3; }
+.cc-flag.info { background: #dcfce7; color: #166534; }
 .cc-grid { display: grid; grid-template-columns: 140px minmax(0, 2fr) 90px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
 .cc-num { font-size: 12px; font-weight: 600; color: var(--muted); }
 .cc-del { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer; }
