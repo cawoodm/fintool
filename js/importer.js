@@ -1,5 +1,5 @@
 import { getItem, setItem, removeItem } from './storage.js';
-import { fetchGithubCsvs } from './github.js';
+import { fetchGithubCsvs, cleanToken, testToken } from './github.js';
 
 const KEYS = {
   income: 'income.csv',
@@ -81,7 +81,7 @@ export async function loadDemoData() {
 // the caller is responsible for reloading the app.
 export async function importFromGithub({ url, pat }) {
   const trimmedUrl = (url || '').trim();
-  const trimmedPat = (pat || '').trim();
+  const trimmedPat = cleanToken(pat);
   if (!trimmedUrl) throw new Error('Enter a GitHub directory URL.');
 
   const blobs = await fetchGithubCsvs(trimmedUrl, trimmedPat);
@@ -106,7 +106,7 @@ export async function importFromGithub({ url, pat }) {
 
 // Save (or clear when blank) a GitHub setting typed into the Import dialog.
 export function saveGithubSetting(key, value) {
-  const v = (value || '').trim();
+  const v = key === GH_PAT_KEY ? cleanToken(value) : (value || '').trim();
   if (v) setItem(key, v);
   else removeItem(key);
 }
@@ -130,6 +130,7 @@ export function initImporter(onReload) {
         <div class="gh-row">
           <input type="url" id="gh-url" class="gh-input" placeholder="https://github.com/owner/repo/tree/main/path" />
           <input type="text" id="gh-pat" class="gh-input gh-pat" placeholder="Token (private repos)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <button class="btn-ghost gh-test" id="btn-gh-test" type="button">Test token</button>
           <button class="btn-primary" id="btn-gh-import">Import from GitHub</button>
         </div>
         <div class="gh-status" id="gh-status"></div>
@@ -275,6 +276,19 @@ export function initImporter(onReload) {
   // last token/URL entered is what Refresh, the screenshot importer and Share use.
   ghUrl.addEventListener('change', () => saveGithubSetting(GH_URL_KEY, ghUrl.value));
   ghPat.addEventListener('change', () => saveGithubSetting(GH_PAT_KEY, ghPat.value));
+
+  modal.querySelector('#btn-gh-test').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    saveGithubSetting(GH_URL_KEY, ghUrl.value);
+    saveGithubSetting(GH_PAT_KEY, ghPat.value);
+    ghStatus.className = 'gh-status';
+    ghStatus.textContent = 'Asking GitHub…';
+    const report = await testToken(ghUrl.value, ghPat.value);
+    ghStatus.classList.add(report.includes('✗') ? 'err' : 'ok');
+    ghStatus.textContent = report;
+    btn.disabled = false;
+  });
 
   ghBtn.addEventListener('click', async () => {
     ghBtn.disabled = true;

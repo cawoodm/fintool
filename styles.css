@@ -279,6 +279,7 @@ td.pos { color: var(--pos); }
   border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px;
 }
 .btn-ghost:hover { color: var(--neg); border-color: var(--neg); }
+.btn-ghost.gh-test:hover { color: var(--accent); border-color: var(--accent); }
 
 /* Window-wide drop overlay (shown while dragging files anywhere on the page) */
 .drop-overlay {

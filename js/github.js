@@ -15,6 +15,19 @@ import { parsePayments, appendToCsvText, indexPayments, findDuplicates,
 
 const API = 'https://api.github.com';
 
+// Strip whitespace and invisible characters (zero-width space/joiners, BOM) that
+// copy/paste on phones can add — any of them makes GitHub answer 401.
+export function cleanToken(pat) {
+  return String(pat ?? '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
+}
+
+// Short, recognisable form of a token for error messages: "github_pat_11AA…hlYm (93 chars)".
+export function tokenFingerprint(pat) {
+  const t = cleanToken(pat);
+  if (!t) return '(no token)';
+  return t.length > 20 ? `${t.slice(0, 15)}…${t.slice(-4)} (${t.length} chars)` : `${t.length} chars`;
+}
+
 // Turn a GitHub error response into a one-line detail the user can act on:
 //   "GitHub said: 401 Unauthorized — Bad credentials (docs: https://…)"
 // Includes `message`, any `errors[]` entries and `documentation_url`; falls
@@ -79,6 +92,7 @@ async function fetchOne(loc, file, pat) {
     `${API}/repos/${loc.owner}/${loc.repo}/contents/${encodeURI(dir + file)}` +
     `?ref=${encodeURIComponent(loc.branch)}`;
   const headers = { Accept: 'application/vnd.github.raw' };
+  pat = cleanToken(pat);
   if (pat) headers.Authorization = `Bearer ${pat}`;
 
   let res;
@@ -97,7 +111,7 @@ async function fetchOne(loc, file, pat) {
     throw new Error(`${file} not found at ${where} (or the repo is private — add a token below).\n${detail}`);
   }
   if (res.status === 401) {
-    throw new Error(`GitHub rejected the token for ${file} — it is invalid, revoked or expired.\n${detail}`);
+    throw new Error(`GitHub rejected the token for ${file} — it is invalid, revoked or expired.\nToken sent: ${tokenFingerprint(pat)}\n${detail}`);
   }
   if (res.status === 403 || res.status === 429) {
     throw new Error(
@@ -141,6 +155,7 @@ async function gh(method, url, pat, body) {
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': API_VERSION,
   };
+  pat = cleanToken(pat);
   if (pat) headers.Authorization = `Bearer ${pat}`;
   if (body) headers['Content-Type'] = 'application/json';
   let res;
@@ -153,11 +168,11 @@ async function gh(method, url, pat, body) {
   try { text = await res.text(); } catch { /* no body */ }
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
-  return { res, json, text };
+  return { res, json, text, token: tokenFingerprint(pat) };
 }
 
-function fail(res, text, what) {
-  const detail = `\n${githubErrorDetail(res.status, res.statusText, text)}`;
+function fail(res, text, what, token) {
+  const detail = `${res.status === 401 && token ? `\nToken sent: ${token}` : ''}\n${githubErrorDetail(res.status, res.statusText, text)}`;
   const opts = kind => ({ status: res.status, kind, detail });
   if (res.status === 401) return new GithubError(`GitHub rejected the token ${what} — it is invalid, revoked or expired. Update it in Import → GitHub.${detail}`, opts('auth'));
   if (res.status === 403 || res.status === 429) {
@@ -176,9 +191,9 @@ function fail(res, text, what) {
 
 // Verify the repo is reachable, PRIVATE, and the token can push.
 export async function checkWritableRepo(loc, pat) {
-  if (!pat) throw new GithubError('A GitHub token is required to write. Add one in Import → GitHub.', { kind: 'auth' });
-  const { res, json, text } = await gh('GET', `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}`, pat);
-  if (!res.ok) throw fail(res, text, `for repo ${loc.owner}/${loc.repo}`);
+  if (!cleanToken(pat)) throw new GithubError('A GitHub token is required to write. Add one in Import → GitHub.', { kind: 'auth' });
+  const { res, json, text, token } = await gh('GET', `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}`, pat);
+  if (!res.ok) throw fail(res, text, `for repo ${loc.owner}/${loc.repo}`, token);
   if (!json.private) throw new GithubError(`${loc.owner}/${loc.repo} is public — refusing to write financial data to it.`, { kind: 'permission' });
   if (json.permissions && !json.permissions.push) throw new GithubError(`Token has no write access to ${loc.owner}/${loc.repo}.`, { kind: 'permission' });
   return json;
@@ -188,9 +203,9 @@ export async function checkWritableRepo(loc, pat) {
 // checkWritableRepo so a 404 really means "missing file", not "no access".
 export async function getRepoFile(loc, path, pat) {
   const url = `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${encPath(path)}?ref=${encodeURIComponent(loc.branch)}`;
-  const { res, json, text } = await gh('GET', url, pat);
+  const { res, json, text, token } = await gh('GET', url, pat);
   if (res.status === 404) return null;
-  if (!res.ok) throw fail(res, text, `reading ${path}`);
+  if (!res.ok) throw fail(res, text, `reading ${path}`, token);
   if (Array.isArray(json) || json.type !== 'file') throw new GithubError(`${path} is not a file.`, { kind: 'other' });
   if (json.content == null || json.encoding !== 'base64') {
     throw new GithubError(`${path} is too large for the Contents API (>1 MB). Split the ledger.`, { kind: 'other' });
@@ -202,13 +217,13 @@ async function putRepoFile(loc, path, pat, { text, sha, message }) {
   const url = `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${encPath(path)}`;
   const body = { message, content: utf8ToBase64(text), branch: loc.branch };
   if (sha) body.sha = sha;
-  const { res, json, text: resText } = await gh('PUT', url, pat, body);
+  const { res, json, text: resText, token } = await gh('PUT', url, pat, body);
   if (res.ok) return json;
   // Stale SHA: 409, or 422 complaining about sha (file created concurrently).
   if (res.status === 409 || (res.status === 422 && /sha/i.test(json?.message || ''))) {
     throw new GithubError('File changed on GitHub since it was read.', { status: res.status, kind: 'conflict' });
   }
-  throw fail(res, resText, `writing ${path}`);
+  throw fail(res, resText, `writing ${path}`, token);
 }
 
 // Path of payments.csv inside the configured data folder.
@@ -267,4 +282,24 @@ export async function appendPayments(loc, pat, records, { rows = [], reviewedCou
     }
   }
   throw lastErr || new GithubError('Gave up after repeated conflicts.', { kind: 'conflict' });
+}
+
+// Diagnose a token against the configured repo without touching any file.
+// Returns a human-readable multi-line report (never throws).
+export async function testToken(url, pat) {
+  const lines = [`Token: ${tokenFingerprint(pat)}`];
+  let loc;
+  try { loc = parseGithubUrl(url); } catch (e) { return [...lines, `✗ ${e.message}`].join('\n'); }
+  if (!cleanToken(pat)) return [...lines, '✗ No token entered.'].join('\n');
+  try {
+    const { res, json, text } = await gh('GET', `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}`, pat);
+    if (!res.ok) return [...lines, `✗ ${loc.owner}/${loc.repo}: ${githubErrorDetail(res.status, res.statusText, text)}`].join('\n');
+    lines.push(`✓ GitHub accepts the token for ${loc.owner}/${loc.repo} (${json.private ? 'private' : 'PUBLIC'} repo)`);
+    lines.push(json.permissions?.push ? '✓ Write access (needed to save)' : '✗ No write access — set Contents: Read and write');
+    const f = await gh('GET', `${API}/repos/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/contents/${encPath(paymentsPath(loc))}?ref=${encodeURIComponent(loc.branch)}`, pat);
+    lines.push(f.res.ok ? `✓ Can read ${paymentsPath(loc)} on ${loc.branch}` : `✗ ${paymentsPath(loc)}: ${githubErrorDetail(f.res.status, f.res.statusText, f.text)}`);
+  } catch (e) {
+    lines.push(`✗ ${e.message}`);
+  }
+  return lines.join('\n');
 }

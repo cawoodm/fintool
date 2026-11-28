@@ -166,6 +166,36 @@ describe('GitHub error details', () => {
   it('shows the body message on CSV import failures', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => resp(401, JSON.stringify({ message: 'Bad credentials' }))));
     const { fetchGithubCsvs } = await import('../js/github.js');
-    await expect(fetchGithubCsvs('https://github.com/o/r/tree/main/d', 'tok')).rejects.toThrow(/invalid, revoked or expired\.\nGitHub said: 401 — Bad credentials/);
+    await expect(fetchGithubCsvs('https://github.com/o/r/tree/main/d', 'tok')).rejects.toThrow(/invalid, revoked or expired\.\nToken sent: github_pat_?…?[\s\S]*GitHub said: 401 — Bad credentials|invalid, revoked or expired\.\nToken sent: \d+ chars\nGitHub said: 401 — Bad credentials/);
+  });
+});
+
+describe('token diagnostics', () => {
+  it('cleans invisible characters and fingerprints tokens', async () => {
+    const { cleanToken, tokenFingerprint } = await import('../js/github.js');
+    expect(cleanToken(' github_pat_ABC​\n')).toBe('github_pat_ABC');
+    expect(tokenFingerprint('github_pat_11AADZZEQ00U8voKS1GrBd_xyz_hlYm')).toBe('github_pat_11AA…hlYm (42 chars)');
+    expect(tokenFingerprint('')).toBe('(no token)');
+  });
+
+  it('includes the token fingerprint on 401 and sends the cleaned token', async () => {
+    const f = vi.fn(async () => ({ ok: false, status: 401, statusText: '', headers: new Headers(), text: async () => '{"message":"Bad credentials"}' }));
+    vi.stubGlobal('fetch', f);
+    const { appendPayments } = await import('../js/github.js');
+    await expect(appendPayments({ owner: 'o', repo: 'r', branch: 'main', path: '' }, 'github_pat_1234567890ABCDEFGHIJ​ ', []))
+      .rejects.toThrow(/Token sent: github_pat_1234…GHIJ \(31 chars\)/);
+    expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer github_pat_1234567890ABCDEFGHIJ');
+  });
+
+  it('testToken reports access, write permission and file readability', async () => {
+    vi.stubGlobal('fetch', vi.fn(async url => ({
+      ok: true, status: 200, statusText: '', headers: new Headers(),
+      text: async () => JSON.stringify(/contents/.test(url) ? { type: 'file' } : { private: true, permissions: { push: true } }),
+    })));
+    const { testToken } = await import('../js/github.js');
+    const r = await testToken('https://github.com/o/r/tree/main/fintool/data', 'github_pat_1234567890ABCDEFGHIJ');
+    expect(r).toMatch(/✓ GitHub accepts the token for o\/r \(private repo\)/);
+    expect(r).toMatch(/✓ Write access/);
+    expect(r).toMatch(/✓ Can read fintool\/data\/payments.csv on main/);
   });
 });

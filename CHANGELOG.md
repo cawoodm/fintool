@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.12.5)
+
+- Import → GitHub: "Test token" button reports whether GitHub accepts the token, write access and whether payments.csv is readable
+- 401 errors show which token was sent (start…end and length) so it can be compared with GitHub's token list
+- Tokens are stripped of whitespace and invisible characters (e.g. from phone copy/paste) before use
+
 # 28.11.2026 (v0.12.4)
 
 - Screenshot import: "Set all categories to …" applies one category to every transaction
