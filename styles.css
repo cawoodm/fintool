@@ -244,7 +244,15 @@ td.pos { color: var(--pos); }
 .gh-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .gh-input { flex: 1 1 220px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 13px; background: var(--panel); color: var(--text); }
 .gh-input:focus { outline: none; border-color: var(--accent); }
-.gh-pat { flex: 0 1 180px; }
+.gh-pat-wrap { position: relative; display: flex; flex: 0 1 180px; min-width: 0; }
+.gh-pat-wrap .gh-pat { flex: 1 1 auto; padding-right: 34px; }
+.gh-clear {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; border: none; border-radius: 50%; background: transparent;
+  color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer;
+}
+.gh-clear:hover, .gh-clear:focus-visible { background: var(--bg); color: var(--neg); outline: none; }
+.gh-clear[hidden] { display: none; }
 .gh-row .btn-primary { flex: 0 0 auto; }
 .gh-status { font-size: 12px; margin-top: 8px; white-space: pre-line; color: var(--muted); overflow-wrap: anywhere; }
 .gh-status.ok { color: #16a34a; }
@@ -395,7 +403,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .import-dialog { padding: 18px; }
   .drop-zones { grid-template-columns: 1fr; }
-  .gh-pat { flex: 1 1 220px; }
+  .gh-pat-wrap { flex: 1 1 220px; }
 }
 
 /* ============================================================

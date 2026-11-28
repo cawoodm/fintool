@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 28.11.2026 (v0.13.4)
+
+- Import → GitHub: ✕ inside the token field clears it (and the saved token) in one click
+
 # 28.11.2026 (v0.13.3)
 
 - Screenshot import: as soon as screenshots are selected the setup (Source, Period, drop zone, thumbnails, raw OCR) collapses and the dialog shows only the transactions; a one-line bar keeps "＋ Add screenshots" and "Screenshots & settings" to reopen the setup

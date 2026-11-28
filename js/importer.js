@@ -130,7 +130,10 @@ export function initImporter(onReload) {
         <div class="gh-hint">Paste a link to a folder containing income.csv, categories.csv &amp; payments.csv (e.g. github.com/owner/repo/tree/main/path). The URL and token are saved in this browser only.</div>
         <div class="gh-row">
           <input type="url" id="gh-url" class="gh-input" placeholder="https://github.com/owner/repo/tree/main/path" />
-          <input type="text" id="gh-pat" class="gh-input gh-pat" placeholder="Token (private repos)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <span class="gh-pat-wrap">
+            <input type="text" id="gh-pat" class="gh-input gh-pat" placeholder="Token (private repos)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+            <button type="button" class="gh-clear" id="btn-gh-clear" title="Clear token" aria-label="Clear token" hidden>&times;</button>
+          </span>
           <button class="btn-ghost gh-test" id="btn-gh-test" type="button">Test token</button>
           <button class="btn-primary" id="btn-gh-import">Import from GitHub</button>
         </div>
@@ -277,6 +280,8 @@ export function initImporter(onReload) {
   function syncGithubFields() {
     if (document.activeElement !== ghUrl) ghUrl.value = getItem(GH_URL_KEY) || '';
     if (document.activeElement !== ghPat) ghPat.value = getItem(GH_PAT_KEY) || '';
+    const c = modal.querySelector('#btn-gh-clear');
+    if (c) c.hidden = !ghPat.value;
   }
   syncGithubFields();
   window.addEventListener('storage', e => { if (!e.key || e.key.startsWith('/fintool/github_')) syncGithubFields(); });
@@ -284,6 +289,18 @@ export function initImporter(onReload) {
   // last token/URL entered is what Refresh, the screenshot importer and Share use.
   ghUrl.addEventListener('change', () => saveGithubSetting(GH_URL_KEY, ghUrl.value));
   ghPat.addEventListener('change', () => saveGithubSetting(GH_PAT_KEY, ghPat.value));
+  // One-click clear: empties the field and removes the saved token.
+  const ghClear = modal.querySelector('#btn-gh-clear');
+  const syncClear = () => { ghClear.hidden = !ghPat.value; };
+  ghPat.addEventListener('input', syncClear);
+  ghClear.addEventListener('click', () => {
+    ghPat.value = '';
+    saveGithubSetting(GH_PAT_KEY, '');
+    syncClear();
+    ghStatus.className = 'gh-status';
+    ghStatus.textContent = 'Token cleared.';
+    ghPat.focus();
+  });
 
   modal.querySelector('#btn-gh-test').addEventListener('click', async e => {
     const btn = e.currentTarget;
