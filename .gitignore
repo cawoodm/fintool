@@ -12,8 +12,9 @@ data/
 /tmp/
 tmp/
 
-# Screenshots show derived figures
-screenshots/
+# Local screenshots of real data show derived figures (repo-root only;
+# docs/screenshots/ holds README images made from the synthetic demo data)
+/screenshots/
 
 # Local dev artifacts
 server.log
