@@ -90,6 +90,8 @@ Loaders read localStorage only. On first visit with empty storage, `main()` catc
 
 Date format is **DD.MM.YYYY** in `income.csv:Month` (interpreted as month-of-year) and `payments.csv:Date`. `categories.csv:Month` uses ISO `YYYY-MM`. Currency parsing strips `CHF`, commas, and whitespace; null/undefined returns `null` (rendered as empty cells, ignored by Chart.js).
 
+Icons: the tab favicon is an inline SVG in `index.html`; iOS home-screen icons need the PNG `public/apple-touch-icon.png` (180×180, opaque, square — iOS rounds it), linked as `/apple-touch-icon.png` so Vite prefixes the base path. Change both together.
+
 ## Publishing
 
 `npm run publish` runs `ci/publish.ps1` (PowerShell — required because `vite build --base=/fintool/` is mangled by git-bash's MSYS path translation). The script builds, then copies `dist/*` into a sibling `../cawoodm.github.io/fintool/` working tree and commits with `fintool-{version}-{yyyyMMddHHmm}`. First run creates the `fintool/` subfolder in the github.io repo. The git push is currently commented out — manual push after review.
