@@ -650,3 +650,17 @@ table.data th.col-actions, table.data td.col-actions { width: 76px; min-width: 7
 .cc-row-deleted { opacity: 0.6; border-color: var(--neg); }
 .cc-row-deleted .cc-grid input { text-decoration: line-through; }
 .cc-del.active { color: var(--neg); border-color: var(--neg); }
+
+/* Import/edit dialog: every input and select the same height. iOS Safari draws
+   <input type="date"> taller and wider than text inputs (native appearance, own
+   min-width), which broke the row alignment on iPhone. */
+.cc-field input, .cc-field select, .cc-search input { height: 40px; box-sizing: border-box; }
+.cc-field input[type="date"], .cc-field input[type="month"] {
+  -webkit-appearance: none; appearance: none; display: block;
+  min-width: 0; max-width: 100%; width: 100%; line-height: normal;
+}
+.cc-field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.cc-field select { -webkit-appearance: none; appearance: none; padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; }
+.cc-google, .cc-combo-back { height: 40px; box-sizing: border-box; }

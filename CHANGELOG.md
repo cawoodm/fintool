@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.30.2)
+
+- Import / Edit dialog: all inputs and drop-downs have the same height; on iPhone the date field was taller (and wider) than the fields next to it
+
 # 29.11.2026 (v0.30.1)
 
 - Fix: auto-sync now notices when the data in this browser is no longer GitHub's (e.g. after "Demo data" or dragging in an older CSV) and pulls GitHub's files again within a minute — previously it only reacted to changes on GitHub, so a replaced local copy (e.g. missing all SPARK payments) stayed until a manual refresh
