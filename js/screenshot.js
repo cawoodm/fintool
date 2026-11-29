@@ -59,7 +59,8 @@ const state = {
   existing: [],     // payments.csv rows (for duplicates + category lists)
   existingIndex: new Map(),
   reviewedCount: null, // number of payments rows when duplicates were computed (GitHub only)
-  categories: new Map(), // category → Set(subcategories)
+  categories: new Map(), // canonical category → Set(subcategories)
+  canonical: new Map(),  // categoryKey → canonical spelling (Extras → Extra)
   worker: null,
   busy: false,
   run: 0,
@@ -88,13 +89,28 @@ function useExisting(rows, reviewedCount) {
   state.existing = rows;
   state.existingIndex = indexPayments(rows);
   state.reviewedCount = reviewedCount;
+  // Category names that differ only in case / a plural "s" (Extra vs Extras) are one
+  // category: the variant used most often is the canonical name, the others map to it.
+  const counts = new Map();
+  for (const p of rows) {
+    const c = (p.Category || '').trim();
+    if (c) counts.set(c, (counts.get(c) || 0) + 1);
+  }
+  const canonical = new Map();
+  for (const [c, n] of counts) {
+    const k = categoryKey(c);
+    const cur = canonical.get(k);
+    if (!cur || n > counts.get(cur)) canonical.set(k, c);
+  }
+  state.canonical = canonical;
   const cats = new Map();
   for (const p of rows) {
     const c = (p.Category || '').trim();
     if (!c) continue;
-    if (!cats.has(c)) cats.set(c, new Set());
+    const name = canonical.get(categoryKey(c));
+    if (!cats.has(name)) cats.set(name, new Set());
     const s = (p.SubCategory || '').trim();
-    if (s) cats.get(c).add(s);
+    if (s) cats.get(name).add(s);
   }
   state.categories = cats;
   const sources = new Set(rows.map(p => (p.Source || '').trim()).filter(Boolean));
@@ -241,7 +257,7 @@ function applyMapping(row, mappings) {
   if (row.category) return row;
   const m = matchCategory(row.text, mappings);
   if (!m) return row;
-  return { ...row, category: m.category, subcategory: m.subcategory, mapped: m.match };
+  return { ...row, category: canonicalCategory(m.category), subcategory: m.subcategory, mapped: m.match };
 }
 
 // Replace an image's rows in place (keeps their position among the other rows).
@@ -409,7 +425,22 @@ function flagsFor() {
 }
 
 // Sorted categories from payments.csv (plus `extra` if it isn't one of them).
+// "Extras" / "extra " / "EXTRA" → "extra" (case, spaces, one trailing plural s).
+function categoryKey(name) {
+  const k = String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return k.length > 3 ? k.replace(/s$/, '') : k;
+}
+
+// The existing spelling of a category (e.g. "Extras" → "Extra"), or the trimmed input
+// when it's genuinely new.
+function canonicalCategory(name) {
+  const t = String(name ?? '').trim();
+  if (!t) return '';
+  return state.canonical?.get(categoryKey(t)) || t;
+}
+
 function categoryNames(extra) {
+  extra = canonicalCategory(extra);
   const cats = [...state.categories.keys()].sort((a, b) => a.localeCompare(b));
   if (extra && !state.categories.has(extra)) cats.unshift(extra);
   return cats;
@@ -469,6 +500,7 @@ function combo({ names, value = '', disabled = false, label, onInput = () => {},
 
 // Set every transaction's category; keep a subcategory only if it belongs to it.
 function setAllCategories(category) {
+  category = canonicalCategory(category);
   for (const r of state.rows) {
     r.category = category;
     r.mapped = null; // chosen by the user now
@@ -507,7 +539,7 @@ function renderRows() {
       names: categoryNames(r.category), value: r.category, label: 'Category',
       onInput: v => { r.category = v; r.mapped = null; refreshFlags(); },
       onCommit: v => {
-        r.category = v;
+        r.category = canonicalCategory(v);
         if (!subcategoryNames(v).includes(r.subcategory)) r.subcategory = '';
         subCombo.set(subcategoryNames(v, r.subcategory), r.subcategory);
         subCombo.setDisabled(!v);
@@ -575,7 +607,7 @@ async function save() {
   setStatus('Saving to GitHub…');
   try {
     await checkWritableRepo(loc, pat);
-    const records = state.rows.map(r => toPaymentRecord(r, r.source || source));
+    const records = state.rows.map(r => toPaymentRecord({ ...r, category: canonicalCategory(r.category) }, r.source || source));
     const res = await appendPayments(loc, pat, records, {
       rows: state.rows,
       reviewedCount: state.reviewedCount,

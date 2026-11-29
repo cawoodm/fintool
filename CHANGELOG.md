@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.21.2)
+
+- Import: category names that differ only in case or a plural "s" (e.g. Extras / extra / Extra) count as one category. The drop-downs show only the existing spelling used most, and anything typed, set via Set all or coming from mappings.csv is saved with that spelling — so a duplicate like "Extras" can't be re-created
+- Data: the last "Extras" row in payments.csv (added by an import on 28.11.) was merged into "Extra"
+
 # 29.11.2026 (v0.21.1)
 
 - Import dialog uses the full width up to 1200px, and each transaction's fields wrap by the space available: one line when wide (Date · Text · Amount · Category · SubCategory · Notes), two lines on tablets in portrait, four on phones — no more squeezed fields and overlapping labels on iPad. Full-screen sheet now only on phones
