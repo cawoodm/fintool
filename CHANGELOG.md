@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.28.0)
+
+- Payments table: click a row to select it — a pencil and a trash icon appear on it (click the row again to unselect)
+- Pencil: edit the payment's date, source, text, amount, category, subcategory and notes. Trash: delete it after a confirmation
+- Both have a "Push to GitHub" checkbox (checked by default): checked, the change is committed to payments.csv on GitHub at once (with categories.csv recomputed for the affected months); unchecked, it is saved in this browser and shows up as ↑n on the header sync button
+
 # 29.11.2026 (v0.27.0)
 
 - Import / Recategorize: the button is now just "Save", with a "Push to GitHub" checkbox next to it (checked by default). Unchecked, the payments are saved in this browser only (categories updated locally too) and queued for a later push

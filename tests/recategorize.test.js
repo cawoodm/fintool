@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyRecategorization, splitRawFields, paymentKey } from '../js/recategorize.js';
+import { applyRecategorization, splitRawFields, paymentKey, applyPaymentEdits } from '../js/recategorize.js';
 
 const FILE = '﻿Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual\r\n' +
   'CC,01.11.2026,Coop Pronto,63.9,Food,Groceries,,,\r\n' +
@@ -53,5 +53,31 @@ describe('recategorize payments.csv', () => {
 
   it('refuses a file with an unexpected header', () => {
     expect(() => applyRecategorization('A,B\r\n1,2\r\n', [])).toThrow(/unexpected header/);
+  });
+});
+
+describe('applyPaymentEdits', () => {
+  const TEXT = '﻿Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual\r\nCC,01.01.2026,Shop,10,Food,,,123.4,\r\nCC,02.01.2026,"Cafe, Bar",4.5,,,,,\r\nCC,02.01.2026,"Cafe, Bar",4.5,,,,,\r\n';
+  const shop = { source: 'CC', date: '2026-01-01', text: 'Shop', amount: 10, category: 'Food', subCategory: '' };
+  const cafe = { source: 'CC', date: '2026-01-02', text: 'Cafe, Bar', amount: 4.5, category: 'Unclassified', subCategory: '' };
+
+  it('rewrites the edited fields, keeps Balance/Actual, BOM and CRLF', () => {
+    const r = applyPaymentEdits(TEXT, [{ payment: shop, values: { source: 'SGKB', date: '2026-02-03', text: 'Shop, big', amount: '12.50', category: 'Food', subcategory: 'Groceries', notes: 'n' } }]);
+    expect(r.applied).toBe(1);
+    expect(r.months).toEqual(['2026-01', '2026-02']);
+    expect(r.text).toBe(TEXT.replace('CC,01.01.2026,Shop,10,Food,,,123.4,', 'SGKB,03.02.2026,"Shop, big",12.5,Food,Groceries,n,123.4,'));
+  });
+
+  it('deletes one of two identical lines', () => {
+    const r = applyPaymentEdits(TEXT, [{ payment: cafe, values: null }]);
+    expect(r.text.match(/Cafe, Bar/g)).toHaveLength(1);
+    expect(r.text.endsWith('4.5,,,,,\r\n')).toBe(true);
+  });
+
+  it('reports payments that are not there', () => {
+    const r = applyPaymentEdits(TEXT, [{ payment: { ...shop, amount: 99 }, values: null }]);
+    expect(r.applied).toBe(0);
+    expect(r.missing).toHaveLength(1);
+    expect(r.text).toBe(TEXT);
   });
 });

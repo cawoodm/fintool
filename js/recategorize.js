@@ -93,3 +93,52 @@ export function applyRecategorization(text, changes) {
   }
   return { text: bom + lines.join(eol), applied, missing, months: [...months].sort() };
 }
+
+const plainAmount = a => String(Number(a));
+const isoToEu = iso => { const [y, m, d] = String(iso).split('-'); return `${d}.${m}.${y}`; };
+
+// Edit or delete whole payments. changes: [{ payment, values }] where values is
+// { source, date: ISO, text, amount, category, subcategory, notes } (edit) or null (delete).
+// Fields 1–7 of the matched line are rewritten (Balance/Actual kept as they were); a deleted
+// line is removed. Returns { text, applied, missing, months } (old and new months).
+export function applyPaymentEdits(text, changes) {
+  const bom = text.startsWith('﻿') ? '﻿' : '';
+  const body = text.slice(bom.length);
+  const eol = /\r\n/.test(body) ? '\r\n' : '\n';
+  const lines = body.split(/\r?\n/);
+  const header = splitRawFields(lines[0] || '').map(h => unquote(h).trim());
+  if (header.slice(0, 6).join(',') !== 'Source,Date,Text,Amount,Category,SubCategory') {
+    throw new Error('payments.csv has an unexpected header — not changed.');
+  }
+  const index = new Map();
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    const f = splitRawFields(lines[i]);
+    if (f.length < 6) continue;
+    const k = lineKey(f);
+    if (!index.has(k)) index.set(k, []);
+    index.get(k).push(i);
+  }
+  let applied = 0;
+  const missing = [];
+  const months = new Set();
+  const removed = new Set();
+  for (const c of changes) {
+    const queue = index.get(paymentKey(c.payment));
+    if (!queue || !queue.length) { missing.push(c.payment); continue; }
+    const i = queue.shift();
+    if (c.payment.date) months.add(c.payment.date.slice(0, 7));
+    applied++;
+    if (!c.values) { removed.add(i); continue; }
+    const v = c.values;
+    const f = splitRawFields(lines[i]);
+    while (f.length < PAY_COLS) f.push('');
+    const vals = [v.source, isoToEu(v.date), String(v.text ?? '').trim().replace(/\s+/g, ' '), plainAmount(v.amount),
+      v.category, v.subcategory, String(v.notes ?? '').replace(/[\r\n]+/g, ' ')];
+    vals.forEach((x, j) => { f[j] = quote(String(x ?? '').trim()); });
+    lines[i] = f.join(',');
+    if (v.date) months.add(v.date.slice(0, 7));
+  }
+  const out = lines.filter((_, i) => !removed.has(i));
+  return { text: bom + out.join(eol), applied, missing, months: [...months].sort() };
+}

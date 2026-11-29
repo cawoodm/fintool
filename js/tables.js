@@ -53,6 +53,14 @@ function rowMatchesColFilters(row, columns, filters) {
   return true;
 }
 
+function iconSvg(paths) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '16', height: '16', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  for (const d of paths) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+  return svg;
+}
+
 export function renderTable(container, rows, columns, opts = {}) {
   // With opts.persistKey, column filters and sort survive reloads (localStorage).
   const storeKey = opts.persistKey ? `table_state_${opts.persistKey}` : null;
@@ -72,6 +80,10 @@ export function renderTable(container, rows, columns, opts = {}) {
   };
   // On narrow screens rows render as cards (see styles.css); this column is the card's heading.
   const titleKey = (columns.find(c => c.cardTitle) || columns[0]).key;
+  // opts.rowActions: [{ label, icon (SVG path list), className, onClick(row) }] — shown on
+  // the selected row (click a row to select it, again to unselect).
+  const actions = opts.rowActions || null;
+  let selected = null;
 
   const table = document.createElement('table');
   table.className = 'data';
@@ -148,6 +160,16 @@ export function renderTable(container, rows, columns, opts = {}) {
     }
     filterRow.appendChild(fth);
   });
+
+  if (actions) {
+    for (const row of [headerRow, filterRow]) {
+      const th = document.createElement('th');
+      th.className = 'col-actions';
+      th.setAttribute('aria-label', 'Actions');
+      row.appendChild(th);
+    }
+  }
+
   thead.appendChild(headerRow);
   thead.appendChild(filterRow);
   table.appendChild(thead);
@@ -179,6 +201,7 @@ export function renderTable(container, rows, columns, opts = {}) {
   function renderHead() {
     headerRow.childNodes.forEach((th, i) => {
       const col = columns[i];
+      if (!col) return; // actions column
       const baseLabel = col.label;
       const arrow = sortKey === col.key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
       th.innerHTML = baseLabel + (arrow ? `<span class="sort">${arrow}</span>` : '');
@@ -193,6 +216,14 @@ export function renderTable(container, rows, columns, opts = {}) {
     for (const r of display) {
       const tr = document.createElement('tr');
       if (opts.rowClass) { const cls = opts.rowClass(r); if (cls) tr.className = cls; }
+      if (actions) {
+        if (r === selected) tr.classList.add('selected');
+        tr.addEventListener('click', e => {
+          if (e.target.closest('button, a, input, select')) return;
+          selected = selected === r ? null : r;
+          renderBody();
+        });
+      }
       for (const c of columns) {
         const td = document.createElement('td');
         td.classList.add(`col-${c.key}`);
@@ -211,6 +242,23 @@ export function renderTable(container, rows, columns, opts = {}) {
         }
         tr.appendChild(td);
       }
+      if (actions) {
+        const td = document.createElement('td');
+        td.className = 'col-actions';
+        if (r === selected) {
+          for (const a of actions) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `row-action ${a.className || ''}`;
+            b.title = a.label;
+            b.setAttribute('aria-label', a.label);
+            b.append(iconSvg(a.icon));
+            b.addEventListener('click', () => a.onClick(r));
+            td.append(b);
+          }
+        }
+        tr.appendChild(td);
+      }
       frag.appendChild(tr);
     }
     tbody.innerHTML = '';
@@ -218,7 +266,7 @@ export function renderTable(container, rows, columns, opts = {}) {
     if (out.length > CAP) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = columns.length;
+      td.colSpan = columns.length + (actions ? 1 : 0);
       td.className = 'more-rows';
       td.textContent = `… ${out.length - CAP} more rows hidden (refine filters to see them)`;
       td.style.textAlign = 'center';
@@ -242,5 +290,6 @@ export function renderTable(container, rows, columns, opts = {}) {
     setGlobal(q) { globalQ = q; refresh(); },
     setExtraFilter(fn) { extraFilter = fn; refresh(); },
     getVisible: visibleRows,
+    clearSelection() { selected = null; renderBody(); },
   };
 }

@@ -5,12 +5,13 @@
 // whatever is on GitHub by then (other devices may have added rows meanwhile):
 //   { kind: 'append', records: [payments.csv objects], months: ['YYYY-MM'], label }
 //   { kind: 'recat', changes: [{ payment, category, subcategory }], months, label }
+//   { kind: 'edit', changes: [{ payment, values | null (= delete) }], months, label }
 // The local payments.csv is always "GitHub's latest + the outbox replayed" — auto-sync
 // re-applies the outbox when it pulls a newer payments.csv (see sync.js).
 
 import { getItem, setItem, removeItem } from './storage.js';
 import { appendToCsvText, parsePayments } from './paymentrows.js';
-import { applyRecategorization } from './recategorize.js';
+import { applyRecategorization, applyPaymentEdits } from './recategorize.js';
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { parseGithubUrl, updateRepoCsv, checkWritableRepo } from './github.js';
 
@@ -50,6 +51,10 @@ export function replayOutbox(text, ops) {
     if (op.kind === 'append') text = appendToCsvText(text, op.records).text;
     else if (op.kind === 'recat') {
       const r = applyRecategorization(text, op.changes);
+      text = r.text;
+      missing.push(...r.missing);
+    } else if (op.kind === 'edit') {
+      const r = applyPaymentEdits(text, op.changes);
       text = r.text;
       missing.push(...r.missing);
     }

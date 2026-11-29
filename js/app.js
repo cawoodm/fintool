@@ -6,6 +6,7 @@ import { initImporter, loadDemoData, importFromGithub } from './importer.js';
 import { initScreenshotImporter, openRecategorize } from './screenshot.js';
 import { startAutoSync } from './sync.js';
 import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
+import { openPaymentEditor } from './paymentedit.js';
 import { openIncomeDialog } from './income.js';
 import changelogText from '../CHANGELOG.md?raw';
 import { getItem, setItem } from './storage.js';
@@ -269,8 +270,22 @@ function renderPaymentsTab() {
     };
   };
 
+  const editPayment = (payment, mode) => {
+    const categories = new Map();
+    for (const p of state.payments) {
+      if (!p.category || p.category === 'Unclassified') continue;
+      if (!categories.has(p.category)) categories.set(p.category, new Set());
+      if (p.subCategory) categories.get(p.category).add(p.subCategory);
+    }
+    openPaymentEditor({ payment, mode, categories, sources: [...new Set(state.payments.map(p => p.source).filter(Boolean))],
+      onSaved: msg => { refreshFromStorage().then(() => toast(`✓ ${msg}`)); } });
+  };
   state.tables.payments = renderTable(document.getElementById('table-payments'), filtered, columns, {
     persistKey: 'payments',
+    rowActions: [
+      { label: 'Edit payment', icon: PENCIL, className: 'row-edit', onClick: r => editPayment(r, 'edit') },
+      { label: 'Delete payment', icon: TRASH, className: 'row-delete', onClick: r => editPayment(r, 'delete') },
+    ],
     sortKey: 'date',
     sortDir: 'desc',
     extraFilter: buildFilter(),
@@ -643,6 +658,22 @@ function toast(message, kind = '') {
   box.textContent = message;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => box.classList.remove('show'), kind === 'err' ? 8000 : 4000);
+}
+
+const PENCIL = ['M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z', 'm15 5 4 4'];
+const TRASH = ['M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6', 'M10 11v6', 'M14 11v6'];
+
+// Local data changed (edit/delete of a payment): reload state from storage and redraw,
+// keeping filters and scroll position.
+async function refreshFromStorage() {
+  const y = window.scrollY;
+  const [income, categories, payments] = await Promise.all([loadIncome(), loadCategories(), loadPayments()]);
+  state.income = income;
+  state.categories = categories;
+  state.payments = payments.sort((a, b) => a.date.localeCompare(b.date));
+  populateGlobalFilters();
+  invalidateAndRerender('Payments changed — subsequent answers use the new data.');
+  requestAnimationFrame(() => window.scrollTo(0, y));
 }
 
 // Auto-sync pulled new CSVs into storage: reload them into state and redraw,
