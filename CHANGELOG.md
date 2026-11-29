@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.19.0)
+
+- categories.csv: the comparison with the previous 3 months (1 − Expenses ÷ their average) is split out of the Income column into its own last column, `Vs 3M Avg`; Income on category rows is now empty (Total rows keep Net Income). Existing data was migrated (293 values moved)
+- Categories tab shows it as `vs 3M avg` — e.g. `+22%` (red) = 22% above the 3-month average, `−69%` (green) = below
+- When a screenshot import recomputes a month in categories.csv, `Vs 3M Avg` is recalculated for that month and the 3 months after it
+
 # 29.11.2026 (v0.18.0)
 
 - Saving a screenshot import now also updates categories.csv on GitHub: every month that got new payments is recomputed from payments.csv (each category = sum of its payments, unknown categories → Unclassified, % recalculated, Total row = sum, Net Income from income.csv and their difference). Notes in Diff/Reason and the per-category Income value are kept; other months are untouched. Note: this replaces manual adjustments in a recomputed month

@@ -166,6 +166,9 @@ function renderCategoriesTab() {
     { key: 'subCategory', label: 'SubCategory', type: 'string' },
     { key: 'expenses', label: 'Expenses', type: 'number', decimals: 0 },
     { key: 'pct', label: '%', type: 'number', decimals: 0, format: v => v === null ? '' : `${Math.round(v * 100)}%` },
+    // From categories.csv "Vs 3M Avg": 1 − this month ÷ avg(previous 3). Shown as how much
+    // the month is above (+) or below (−) its 3-month average.
+    { key: 'vs3m', label: 'vs 3M avg', type: 'number', colorPositive: true, format: v => v === null || v === undefined ? '' : `${v > 0 ? '−' : v < 0 ? '+' : '±'}${Math.abs(Math.round(v * 100))}%` },
     { key: 'reason', label: 'Diff/Reason', type: 'string' },
   ];
   const badge = document.getElementById('badge-categories');

@@ -103,12 +103,12 @@ One row per month. `Month` is `DD.MM.YYYY` (Swiss/European format) — the day p
 ### `categories.csv`
 
 ```
-Month,Category,Expenses,%,Income,Diff/Reason
-2026-01,Total,4011.22,1,6512.32,2501.10
-2026-01,Flat,2002.74,0.499285,,
+Month,Category,Expenses,%,Income,Diff/Reason,Vs 3M Avg
+2026-01,Total,4011.22,1,6512.32,2501.10,
+2026-01,Flat,2002.74,0.499285,,,0.0412
 ```
 
-Long format: one row per `(Month, Category)`. `Total` rows carry income and diff. `Month` here uses ISO `YYYY-MM`.
+Long format: one row per `(Month, Category)`. `Total` rows carry income (Net Income) and diff (Income − Expenses). `Vs 3M Avg` (optional last column) = 1 − Expenses ÷ the category's average over the previous 3 months — positive means below the average; shown in the Categories tab as `vs 3M avg` (e.g. `+22%` = 22% above). Files without the column still work (older files kept that ratio in `Income` on category rows). `Month` here uses ISO `YYYY-MM`.
 
 ### `payments.csv`
 

@@ -56,3 +56,37 @@ describe('categories.csv recompute', () => {
     expect(() => recomputeCategories('Month,Cat\r\n', P, ['2026-10'])).toThrow(/unexpected header/);
   });
 });
+
+import { splitVs3mColumn, vs3mValue } from '../js/categorysync.js';
+
+describe('Vs 3M Avg column', () => {
+  const V1 = '﻿Month,Category,Expenses,%,Income,Diff/Reason\r\n' +
+    '2026-06,Total,100,1,5000,4900\r\n2026-06,Food,100,1,-0.5,"Tanja, Birthday"\r\n2026-06,Tax,0,0,-,\r\n2026-06,Extra,0,0,"Van, Div",\r\n';
+
+  it('moves the per-category ratio out of Income into a new last column, leaving text notes', () => {
+    const { text, moved } = splitVs3mColumn(V1);
+    expect(moved).toBe(2);
+    expect(text).toBe('﻿Month,Category,Expenses,%,Income,Diff/Reason,Vs 3M Avg\r\n' +
+      '2026-06,Total,100,1,5000,4900,\r\n2026-06,Food,100,1,,"Tanja, Birthday",-0.5\r\n2026-06,Tax,0,0,,,-\r\n2026-06,Extra,0,0,"Van, Div",,\r\n');
+    expect(splitVs3mColumn(text)).toEqual({ text, moved: 0 }); // idempotent
+  });
+
+  it('computes 1 − current ÷ average of the previous 3 months', () => {
+    expect(vs3mValue(593.45, [1000, 800, 792.81])).toBe(String(Number((1 - 593.45 / ((1000 + 800 + 792.81) / 3)).toFixed(9))));
+    expect(vs3mValue(5, [0, 0, 0])).toBe('-');
+    expect(vs3mValue(5, [1, 2])).toBe('');
+  });
+
+  it('recompute fills it for the month and refreshes the 3 following months', () => {
+    const base = 'Month,Category,Expenses,%,Income,Diff/Reason,Vs 3M Avg\r\n' +
+      ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08'].map(m => `${m},Total,100,1,,,\r\n${m},Food,100,1,,,`).join('\r\n') + '\r\n';
+    const pay = parsePayments('Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual\r\nCC,10.04.2026,Big shop,400,Food,,,,\r\n');
+    const { text, changed } = recomputeCategories(base, pay, ['2026-04']);
+    const vs = m => text.split('\r\n').find(l => l.startsWith(`${m},Food`)).split(',')[6];
+    expect(vs('2026-04')).toBe('-3');            // 400 vs avg 100 → 1 − 4
+    expect(vs('2026-05')).toBe('0.5');           // 100 vs avg(100,100,400)=200 → 1 − 0.5
+    expect(vs('2026-07')).toBe('0.5');           // avg(400,100,100)=200 → still affected
+    expect(vs('2026-08')).toBe('');              // outside the window → not touched
+    expect(changed).toEqual(['2026-04', '2026-05', '2026-06', '2026-07']);
+  });
+});
