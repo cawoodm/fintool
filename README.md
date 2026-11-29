@@ -60,7 +60,7 @@ The camera button (or pasting an image anywhere on the page) opens the screensho
 
 1. Choose the **Source** (default `CC`) and **Period** (default: current month). Transactions dated outside the period are skipped.
 2. Paste / pick one or more screenshots — each is read immediately. `Today` / `Yesterday` resolve against each image's *Taken on* date (default today); changing it, or the Period, re-parses without re-running OCR. Removing a screenshot removes its transactions.
-3. Scroll through the transactions: edit Date / Text / Amount, optionally pick a **Category** and **SubCategory** (drop-downs of the values already used in payments.csv, or *Other…* to type a new one; the SubCategory list follows the Category — *Set all categories to …* applies one to every row immediately), add Notes, or delete with the trash icon. Rows matching an existing payment (or each other) on **date + amount** are flagged as possible duplicates.
+3. Scroll through the transactions: edit Date / Text / Amount, optionally pick a **Category** and **SubCategory** (drop-downs of the values already used in payments.csv, or *Other…* to type a new one; the SubCategory list follows the Category — *Set all empty categories to …* fills every row that has no category yet), add Notes, or delete with the trash icon. Rows matching an existing payment (or each other) on **date + amount** are flagged as possible duplicates.
 4. **Save to GitHub** appends the rows to `payments.csv` in the folder configured under Import → GitHub (token needs Contents read & write; repo must be private), then loads the updated file into the app and reloads.
 
 The header's upload button also takes a **Cembra (Certo! Mastercard) statement CSV**: rows get Source `CC`, Text in the same style as existing CC rows (foreign-currency details stripped), the transaction date for foreign purchases, refunds as negative amounts, and card repayments ("Ihre Zahlung") are skipped. Possible duplicates are flagged when an existing payment has the same amount within ±2 days.
@@ -81,7 +81,7 @@ Only the saved CSV rows go to GitHub — never the image or OCR text. The Tesser
 
 ### Recategorize
 
-The **Recategorize** button on the Payments tab opens the import dialog with exactly the payments the table currently shows (search, Source, column and header filters all apply). Only Category and SubCategory can be changed — one by one, with *Set all categories to*, or with **Apply mappings** (rules from `mappings.csv`). Saving rewrites just those two fields of the changed rows in `payments.csv` on GitHub (everything else stays byte-for-byte) and recomputes `categories.csv` for the affected months.
+The **Recategorize** button on the Payments tab opens the import dialog with exactly the payments the table currently shows (search, Source, column and header filters all apply). Only Category and SubCategory can be changed — one by one, with *Set all empty categories to*, or with **Apply mappings** (rules from `mappings.csv`). Saving rewrites just those two fields of the changed rows in `payments.csv` on GitHub (everything else stays byte-for-byte) and recomputes `categories.csv` for the affected months.
 
 ### Auto-sync
 

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.22.2)
+
+- Import / Recategorize: "Set all categories to" is now **"Set all empty categories to"** — it only fills transactions without a category, leaving ones you chose or that came from a mapping; it reports how many it filled and returns to "— none —"
+
 # 29.11.2026 (v0.22.1)
 
 - Import / Recategorize: a new category or subcategory typed via "Other…" is immediately offered in every drop-down of the dialog (all rows and "Set all categories to")

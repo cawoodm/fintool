@@ -67,7 +67,7 @@ const state = {
   busy: false,
   run: 0,
   period: null, // last applied Period (to revert a cancelled change)
-  setAllValue: '', // last value chosen in "Set all categories to"
+  setAllValue: '', // value being applied by "Set all empty categories to"
   showSetup: false, // setup section reopened while screenshots exist
   mode: 'import',   // 'import' (screenshots/statements) | 'recat' (recategorize existing payments)
 };
@@ -564,14 +564,22 @@ function combo({ names, value = '', disabled = false, label, onInput = () => {},
 }
 
 // Set every transaction's category; keep a subcategory only if it belongs to it.
+// "Set all empty categories to": fill only rows that have no category yet; rows with a
+// category (chosen or from a mapping) are left as they are.
 function setAllCategories(category) {
   category = canonicalCategory(category);
+  if (!category) return;
   registerValues(category);
+  let n = 0;
   for (const r of state.rows) {
+    if (canonicalCategory(r.category)) continue;
     r.category = category;
     r.mapped = null; // chosen by the user now
     if (!subcategoryNames(category).includes(r.subcategory)) r.subcategory = '';
+    n++;
   }
+  state.setAllValue = ''; // it's an action, not a setting: back to "— none —"
+  setStatus(n ? `Set "${category}" on ${n} transaction${n === 1 ? '' : 's'} without a category.` : 'No transactions without a category.');
   renderRows();
 }
 
@@ -873,9 +881,9 @@ function build() {
     save: el('button', { type: 'button', class: 'btn-primary', textContent: 'Save to GitHub', disabled: true, onclick: save }),
   };
   // Applies immediately on selection (or when a typed "Other…" value is committed).
-  $.setAllCombo = combo({ names: [], label: 'Set all categories to', onCommit: v => { state.setAllValue = v; setAllCategories(v); } });
-  $.setAll = el('div', { class: 'cc-setall' },
-    el('label', { class: 'cc-field' }, 'Set all categories to', $.setAllCombo.root));
+  $.setAllCombo = combo({ names: [], label: 'Set all empty categories to', onCommit: v => { state.setAllValue = v; setAllCategories(v); } });
+  $.setAll = el('div', { class: 'cc-setall', title: 'Applies to transactions that have no category yet' },
+    el('label', { class: 'cc-field' }, 'Set all empty categories to', $.setAllCombo.root));
   const drop = el('div', { class: 'cc-drop', tabIndex: 0, role: 'button',
     'aria-label': 'Paste or choose screenshots or a statement CSV',
     onclick: () => fileInput.click(),
