@@ -146,14 +146,28 @@ export function indexPayments(payments) {
   return idx;
 }
 
+// ISO date shifted by `days` (local calendar, no TZ drift).
+function shiftIso(iso, days) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
 // For each UI row: { existing: [payments rows], batch: [indices of earlier rows] }.
-export function findDuplicates(rows, existingIndex) {
+// Existing rows match on the same amount within ±`days` days (exact-date matches first) —
+// a screenshot and a statement often date the same purchase a day apart. Matches within
+// the batch itself stay exact-date only (a statement can contain identical charges).
+export function findDuplicates(rows, existingIndex, { days = 2 } = {}) {
   const seen = new Map();
   return rows.map((r, i) => {
     const m = toMinor(r.amount);
     if (!validIsoDate(r.date) || Number.isNaN(m)) return { existing: [], batch: [] };
     const k = dupKeyIsoMinor(r.date, m);
-    const res = { existing: existingIndex.get(k) || [], batch: [...(seen.get(k) || [])] };
+    const existing = [...(existingIndex.get(k) || [])];
+    for (let d = 1; d <= days; d++) {
+      for (const s of [-d, d]) existing.push(...(existingIndex.get(dupKeyIsoMinor(shiftIso(r.date, s), m)) || []));
+    }
+    const res = { existing, batch: [...(seen.get(k) || [])] };
     if (!seen.has(k)) seen.set(k, []);
     seen.get(k).push(i);
     return res;

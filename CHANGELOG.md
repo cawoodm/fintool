@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.20.0)
+
+- The header's camera button is now an upload button: the import dialog takes screenshots **and Cembra (Certo! Mastercard) statement CSVs** (pick, drop or paste)
+- Statement rows get Source CC and follow the existing CC rows: Text without the foreign-currency details, the transaction date for foreign purchases (else the booking date), refunds negative; card repayments ("Ihre Zahlung") are skipped and counted
+- Possible duplicates now also match the same amount within ±2 days of an existing payment (screenshots and statements often date a purchase a day apart)
+
 # 29.11.2026 (v0.19.1)
 
 - Tables: the first click on any column header sorts descending (largest / newest / Z first), the second click ascending; empty cells stay at the bottom either way

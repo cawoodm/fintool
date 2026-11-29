@@ -12,6 +12,7 @@ import {
 } from './paymentrows.js';
 import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv } from './github.js';
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
+import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -128,14 +129,31 @@ async function loadGithubExisting() {
 // Screenshots are read as soon as they are added (no extra button). Each image keeps
 // its OCR result, so changing its "Taken on" date or the Period just re-parses it.
 
-function addImages(files) {
-  const imgs = [...files].filter(f => /^image\/(png|jpe?g|webp)$/i.test(f.type));
+const isCsvFile = f => /\.csv$/i.test(f.name || '') || /^(text\/csv|application\/vnd\.ms-excel)$/i.test(f.type);
+
+// Screenshots (OCR'd in the background) and statement CSVs (parsed immediately).
+async function addImages(files) {
+  const list = [...files];
+  const imgs = list.filter(f => /^image\/(png|jpe?g|webp)$/i.test(f.type));
+  const csvs = list.filter(isCsvFile);
   for (const blob of imgs) {
     state.images.push({ blob, url: URL.createObjectURL(blob), captureDate: today(), done: false, ocr: null });
   }
-  if (!imgs.length) return;
+  for (const file of csvs) {
+    const text = await file.text();
+    if (!isCembraCsv(text)) {
+      setStatus(`${file.name}: not a recognised statement format (expected a Cembra/Certo! CSV with "Booking date", "Merchant", "Description", "Type", "Amount (CHF)").`, 'err');
+      continue;
+    }
+    const im = { kind: 'csv', name: file.name, csv: text, done: true };
+    state.images.push(im);
+    await loadGithubExisting();
+    state.rows.push(...parseImage(im));
+  }
+  if (!imgs.length && !state.images.some(im => im.kind === 'csv')) return;
   state.showSetup = false; // go straight to the transactions
   renderImages();
+  if (csvs.length) { reportCounts(); renderRows(); }
   processQueue();
 }
 
@@ -144,7 +162,7 @@ const isEdited = r => r.category || r.subcategory;
 
 function removeImage(im) {
   if (imageRows(im).some(isEdited) && !confirm('Remove this screenshot and its transactions (including the categories you set)?')) return;
-  URL.revokeObjectURL(im.url);
+  if (im.url) URL.revokeObjectURL(im.url);
   state.images.splice(state.images.indexOf(im), 1);
   state.rows = state.rows.filter(r => r.img !== im);
   renderImages();
@@ -168,17 +186,27 @@ function renderLayout() {
   $.setup.hidden = collapsed;
   $.compact.hidden = n === 0;
   const period = $.period.value ? new Date(`${$.period.value}-01T00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'no period';
-  $.compactText.textContent = `${n} screenshot${n === 1 ? '' : 's'} · ${period} · Source ${$.source.value.trim() || '—'}`;
-  $.setupToggle.textContent = collapsed ? 'Screenshots & settings ▾' : 'Hide ▴';
+  $.compactText.textContent = `${n} file${n === 1 ? '' : 's'} · ${period} · Source ${$.source.value.trim() || '—'}`;
+  $.setupToggle.textContent = collapsed ? 'Files & settings ▾' : 'Hide ▴';
+}
+
+function imageLabel(im) {
+  if (!im.done) return im.failed ? 'Not read' : 'Waiting…';
+  const n = imageRows(im).length;
+  const prefix = im.layout === 'sgkb' ? 'SGKB · ' : im.layout === 'cembra' ? 'CC statement · ' : '';
+  const skipped = im.skipped?.repayments ? ` · ${im.skipped.repayments} card repayment${im.skipped.repayments === 1 ? '' : 's'} skipped` : '';
+  return `${prefix}${n} transaction${n === 1 ? '' : 's'}${skipped}`;
 }
 
 function renderImages() {
-  $.images.replaceChildren(...state.images.map((im, i) => el('div', { class: 'cc-image' },
-    el('img', { src: im.url, alt: `Screenshot ${i + 1}` }),
-    el('label', { class: 'cc-field' }, 'Taken on',
+  $.images.replaceChildren(...state.images.map((im, i) => el('div', { class: `cc-image${im.kind === 'csv' ? ' cc-csv' : ''}` },
+    im.kind === 'csv'
+      ? el('div', { class: 'cc-csv-card', title: im.name }, el('span', { class: 'cc-csv-icon', textContent: 'CSV' }), el('span', { class: 'cc-csv-name', textContent: im.name }))
+      : el('img', { src: im.url, alt: `Screenshot ${i + 1}` }),
+    im.kind === 'csv' ? null : el('label', { class: 'cc-field' }, 'Taken on',
       el('input', { type: 'date', value: im.captureDate,
         onchange: e => changeCaptureDate(im, e.target.value) })),
-    el('div', { class: 'cc-image-state', textContent: im.done ? `${im.layout === 'sgkb' ? 'SGKB · ' : ''}${imageRows(im).length} transaction${imageRows(im).length === 1 ? '' : 's'}` : (im.failed ? 'Not read' : 'Waiting…') }),
+    el('div', { class: 'cc-image-state', textContent: imageLabel(im) }),
     el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Remove', onclick: () => removeImage(im) }),
   )));
   renderLayout();
@@ -188,8 +216,9 @@ function renderImages() {
 function parseImage(im) {
   const period = $.period.value;
   const opts = { captureDate: im.captureDate, currency: BILLED_CURRENCY };
-  const { transactions, source, layout } = parseScreenshot(im.ocr, opts);
+  const { transactions, source, layout, skipped } = im.kind === 'csv' ? parseCembraCsv(im.csv) : parseScreenshot(im.ocr, opts);
   im.layout = layout;
+  im.skipped = skipped;
   const inPeriod = transactions.filter(t => t.date.startsWith(period));
   im.outside = transactions.length - inPeriod.length;
   // A recognised bank layout fixes the Source (e.g. SGKB); otherwise the Source field applies.
@@ -227,8 +256,8 @@ function reportCounts() {
   const outside = state.images.reduce((s, im) => s + (im.done ? im.outside || 0 : 0), 0);
   const skipped = outside ? ` ${outside} outside ${$.period.value} skipped.` : '';
   setStatus(n
-    ? `${n} transaction${n === 1 ? '' : 's'} from ${state.images.filter(im => im.done).length} screenshot(s).${skipped} Set categories, delete what you don't want, then save.`
-    : `No transactions in ${$.period.value} recognised.${skipped} Add rows manually or try a clearer screenshot.`,
+    ? `${n} transaction${n === 1 ? '' : 's'} from ${state.images.filter(im => im.done).length} file(s).${skipped} Set categories, delete what you don't want, then save.`
+    : `No transactions in ${$.period.value} recognised.${skipped} Add rows manually or try a clearer screenshot / another file.`,
   n ? '' : 'err');
 }
 
@@ -573,7 +602,7 @@ async function save() {
 
 function build() {
   modal = el('div', { id: 'cc-modal', class: 'import-modal', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cc-title' });
-  const fileInput = el('input', { type: 'file', accept: 'image/png,image/jpeg', multiple: true, class: 'cc-file',
+  const fileInput = el('input', { type: 'file', accept: 'image/png,image/jpeg,.csv,text/csv', multiple: true, class: 'cc-file',
     onchange: e => { addImages(e.target.files); e.target.value = ''; } });
   $ = {
     source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => { updateSummary(); renderLayout(); } }),
@@ -595,13 +624,13 @@ function build() {
   $.setAll = el('div', { class: 'cc-setall' },
     el('label', { class: 'cc-field' }, 'Set all categories to', $.setAllCombo.root));
   const drop = el('div', { class: 'cc-drop', tabIndex: 0, role: 'button',
-    'aria-label': 'Paste or choose screenshots',
+    'aria-label': 'Paste or choose screenshots or a statement CSV',
     onclick: () => fileInput.click(),
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } },
     ondragover: e => { e.preventDefault(); e.stopPropagation(); },
     ondrop: e => { e.preventDefault(); e.stopPropagation(); addImages(e.dataTransfer.files); } },
-  el('div', { class: 'zone-title', textContent: 'Paste a screenshot (Ctrl/⌘+V)' }),
-  el('div', { class: 'zone-hint', textContent: 'or tap to choose / drop PNG or JPEG images — they are read straight away' }),
+  el('div', { class: 'zone-title', textContent: 'Paste a screenshot (Ctrl/⌘+V) or add a statement CSV' }),
+  el('div', { class: 'zone-hint', textContent: 'Tap to choose or drop PNG/JPEG screenshots or a Cembra (Certo!) statement .csv — they are read straight away' }),
   fileInput);
 
   $.review.append(
@@ -618,7 +647,7 @@ function build() {
     const n = state.rows.length;
     if (n && !confirm(`Discard ${n} unsaved transaction${n === 1 ? '' : 's'} and close?`)) return;
     if (state.busy) cancelOcr();
-    for (const im of state.images) URL.revokeObjectURL(im.url);
+    for (const im of state.images) if (im.url) URL.revokeObjectURL(im.url);
     state.images = [];
     state.rows = [];
     $.raw.replaceChildren();
@@ -642,7 +671,7 @@ function build() {
   $.setupToggle = el('button', { type: 'button', class: 'btn-ghost cc-small', onclick: () => { state.showSetup = !state.showSetup; renderLayout(); } });
   $.compact = el('div', { class: 'cc-compact', hidden: true },
     $.compactText,
-    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '＋ Add screenshots', onclick: () => fileInput.click() }),
+    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '＋ Add files', onclick: () => fileInput.click() }),
     $.setupToggle);
 
   // Layout: fixed header (always reachable ✕), scrolling body, fixed footer with the
@@ -652,7 +681,7 @@ function build() {
     el('div', { class: 'import-backdrop', onclick: close }),
     el('div', { class: 'import-dialog cc-dialog' },
       el('div', { class: 'import-header cc-head' },
-        el('h2', { id: 'cc-title', textContent: 'Import transactions from screenshots' }),
+        el('h2', { id: 'cc-title', textContent: 'Import transactions' }),
         el('button', { class: 'import-close cc-x', title: 'Close', 'aria-label': 'Close', textContent: '✕', onclick: close })),
       el('div', { class: 'cc-body' },
       $.compact,
@@ -687,7 +716,7 @@ export function initScreenshotImporter() {
   document.getElementById('btn-screenshot')?.addEventListener('click', open);
   // Paste an image anywhere (outside text inputs) to open the importer with it.
   window.addEventListener('paste', e => {
-    const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+    const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/') || isCsvFile(f));
     if (!files.length) return;
     const t = e.target;
     if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName)) && !modal?.contains(t)) return;
