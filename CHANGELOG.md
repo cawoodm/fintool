@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.19.1)
+
+- Tables: the first click on any column header sorts descending (largest / newest / Z first), the second click ascending; empty cells stay at the bottom either way
+
 # 29.11.2026 (v0.19.0)
 
 - categories.csv: the comparison with the previous 3 months (1 − Expenses ÷ their average) is split out of the Income column into its own last column, `Vs 3M Avg`; Income on category rows is now empty (Total rows keep Net Income). Existing data was migrated (293 values moved)

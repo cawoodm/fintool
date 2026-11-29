@@ -87,7 +87,7 @@ export function renderTable(container, rows, columns, opts = {}) {
     if (c.type === 'number') th.classList.add('num');
     th.addEventListener('click', () => {
       if (sortKey === c.key) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-      else { sortKey = c.key; sortDir = 'asc'; }
+      else { sortKey = c.key; sortDir = 'desc'; } // first click on a column: descending
       persist();
       refresh();
     });
@@ -165,6 +165,10 @@ export function renderTable(container, rows, columns, opts = {}) {
       const col = columns.find(c => c.key === sortKey);
       const type = col ? col.type : 'string';
       out = out.slice().sort((a, b) => {
+        // Empty cells stay at the bottom in both directions.
+        const ae = a[sortKey] === null || a[sortKey] === undefined || a[sortKey] === '';
+        const be = b[sortKey] === null || b[sortKey] === undefined || b[sortKey] === '';
+        if (ae || be) return ae === be ? 0 : ae ? 1 : -1;
         const cmp = compare(a[sortKey], b[sortKey], type);
         return sortDir === 'asc' ? cmp : -cmp;
       });
