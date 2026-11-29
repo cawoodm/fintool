@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 29.11.2026 (v0.16.2 – v0.31.4)
+# 29.11.2026 (v0.16.2 – v0.32.0)
 
+- **v0.32.0** · New user guide with screenshots (demo data) for every feature — getting started, the tabs, editing payments, importing, mapping rules, saving & sync, chat, data files. Opened with the new **?** icon in the header
 - **v0.31.4** · Share link: the link now stays in the address bar after it's opened, so "Add to Home Screen" on iPhone/iPad keeps the credentials. It's removed only when it no longer matches your settings — when you change the token (or URL / an API key) or decline the link. A link that was already handled never asks again (e.g. a home-screen icon that always opens it)
 - **v0.31.3** · iPhone/iPad: "Add to Home Screen" now uses the FinTool icon (blue ₣) and suggests the name "FinTool" — iOS ignores SVG favicons and showed a plain letter tile. Browser tab title no longer shows an old version number
 - **v0.31.2** · Income table: sorted by month, newest first, by default (a sort you pick by clicking a column header is still remembered)

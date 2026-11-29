@@ -92,6 +92,8 @@ Date format is **DD.MM.YYYY** in `income.csv:Month` (interpreted as month-of-yea
 
 Icons: the tab favicon is an inline SVG in `index.html`; iOS home-screen icons need the PNG `public/apple-touch-icon.png` (180×180, opaque, square — iOS rounds it), linked as `/apple-touch-icon.png` so Vite prefixes the base path. Change both together.
 
+User guide: `docs/wiki/*.md` (linked from the header **?** — `#btn-help`, GitHub main branch, new tab). Screenshots in `docs/wiki/img/` are generated from the **anonymized demo data** (my-data `fintool/demo`, never real data) and the synthetic fixtures: `npx vite build && (npx vite preview --port 4173 &) && node docs/wiki/tools/screenshots.cjs ../my-data/fintool/demo`. Update the guide and re-shoot when a feature changes visibly.
+
 ## Publishing
 
 `npm run publish` runs `ci/publish.ps1` (PowerShell — required because `vite build --base=/fintool/` is mangled by git-bash's MSYS path translation). The script builds, then copies `dist/*` into a sibling `../cawoodm.github.io/fintool/` working tree and commits with `fintool-{version}-{yyyyMMddHHmm}`. First run creates the `fintool/` subfolder in the github.io repo. The git push is currently commented out — manual push after review.

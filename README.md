@@ -1,5 +1,7 @@
 # FinTool
 
+**[User guide (with screenshots) →](docs/wiki/README.md)** — also linked from the **?** icon in the app.
+
 A personal finance overview with AI chat.
 
 You can host the site yourself or try it out at: https://cawoodm.github.io/fintool
