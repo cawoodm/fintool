@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.26.0)
+
+- Import / Recategorize: magnifying-glass button next to every transaction's Text — opens a Google search for that text in a new window (handy to find out what an unknown merchant is)
+
 # 29.11.2026 (v0.25.0)
 
 - Import / Recategorize: search box above the transactions — filters on every field (date also as DD.MM.YYYY, text, amount, category incl. "Unclassified", subcategory, notes, source); several words must all match. Shows "n of m shown"; hidden transactions are still imported

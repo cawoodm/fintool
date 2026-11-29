@@ -599,3 +599,10 @@ table.data tr.row-sub td.col-subCategory, table.data tr.row-sub td.col-expenses 
 .cc-search input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
 .cc-search input:focus { outline: none; border-color: var(--accent); }
 .cc-search-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* Import dialog: Google search button next to Text */
+.cc-text-wrap { display: flex; gap: 4px; min-width: 0; }
+.cc-text-wrap input { flex: 1 1 auto; min-width: 0; }
+.cc-google { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer; }
+.cc-google:hover, .cc-google:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.cc-google svg { width: 16px; height: 16px; }

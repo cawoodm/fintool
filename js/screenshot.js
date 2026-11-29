@@ -50,6 +50,7 @@ const svg = (paths) => {
   return s;
 };
 const WAND = ['m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72', 'm14 7 3 3', 'M5 6v4', 'M19 14v4', 'M10 2v2', 'M7 8H3', 'M21 16h-4', 'M11 3H9'];
+const SEARCH = ['M21 21l-4.34-4.34', 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z'];
 const TRASH = ['M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6', 'M10 11v6', 'M14 11v6'];
 
 const today = () => isoDate(new Date());
@@ -679,11 +680,17 @@ function renderRowsNow() {
       updateSummary();
     };
     const ro = state.mode === 'recat'; // only Category/SubCategory are editable there
-    const input = (k, label, props = {}) => el('label', { class: `cc-field cc-${k}` }, label,
-      el('input', { value: r[k] ?? '', autocomplete: 'off', readOnly: ro, ...props,
+    const input = (k, label, props = {}) => {
+      const field = el('input', { value: r[k] ?? '', autocomplete: 'off', readOnly: ro, ...props,
         oninput: e => { r[k] = e.target.value; refreshFlags(); },
         // A changed date moves the row to its place in the (ascending) order.
-        onchange: k === 'date' ? () => renderRows() : null }));
+        onchange: k === 'date' ? () => renderRows() : null });
+      // Text gets a magnifying glass: Google search for it in a new window.
+      const body = k !== 'text' ? field : el('span', { class: 'cc-text-wrap' }, field,
+        el('button', { type: 'button', class: 'cc-google', title: 'Search Google for this text (new window)', 'aria-label': `Google search for transaction ${idx + 1}`,
+          onclick: e => { e.preventDefault(); googleSearch(r.text); } }, svg(SEARCH)));
+      return el('label', { class: `cc-field cc-${k}` }, label, body);
+    };
     // Category and SubCategory are optional: picked from what payments.csv already uses
     // (SubCategory list follows the Category), or typed via "Other…".
     const subCombo = combo({
@@ -839,6 +846,13 @@ function applyRuleToRows(row, rule) {
   }
   renderRows();
   return n;
+}
+
+// Magnifying glass next to Text: Google search for it in a new window/tab.
+function googleSearch(text) {
+  const q = String(text ?? '').trim();
+  if (!q) return;
+  window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank', 'noopener');
 }
 
 function addManualRow() {
