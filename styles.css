@@ -561,7 +561,7 @@ table.data tr.row-sub td { color: var(--muted); }
 table.data tr.row-sub td.col-subCategory, table.data tr.row-sub td.col-expenses { color: var(--text); }
 
 /* Version → changelog */
-.app-version { cursor: pointer; }
+.app-version { cursor: pointer; text-decoration: none; }
 .app-version:hover, .app-version:focus-visible { color: var(--accent); text-decoration: underline; outline: none; }
 .changelog-dialog { width: 720px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
 .changelog-body { overflow-y: auto; font-size: 14px; }

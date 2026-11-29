@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.30.3)
+
+- The version next to the FinTool title now opens the changelog on GitHub in a new tab (instead of a pop-up in the app)
+
 # 29.11.2026 (v0.30.2)
 
 - Import / Edit dialog: all inputs and drop-downs have the same height; on iPhone the date field was taller (and wider) than the fields next to it
