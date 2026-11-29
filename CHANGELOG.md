@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.20.1)
+
+- Import tests for screenshots and statements: every format has a fixture with hand-checked expected results — synthetic card-app (light/dark), SGKB list and Cembra CSV in this repo; the real SGKB screenshot and Cembra statement in the private data repo (`npm run test:private`)
+- SGKB parser: an amount that sits between the payee and the date line (instead of on the payee line) is now matched to the payee above it
+
 # 29.11.2026 (v0.20.0)
 
 - The header's camera button is now an upload button: the import dialog takes screenshots **and Cembra (Certo! Mastercard) statement CSVs** (pick, drop or paste)

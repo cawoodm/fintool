@@ -1,0 +1,17 @@
+{
+  "description": "Synthetic SGKB account list (fictional payees), same layout as the bank app",
+  "captureDate": "2026-11-28",
+  "layout": "sgkb",
+  "source": "SGKB",
+  "transactions": [
+    { "date": "2026-11-27", "amount": "1000.00", "text": "Inland Zahlung E-Banking Hans Muster" },
+    { "date": "2026-11-24", "amount": "5000.00", "text": "Inland Zahlung E-Banking Musterbank AG" },
+    { "date": "2026-11-18", "amount": "40.00", "text": "TWINT-Belastung Erika Beispiel" },
+    { "date": "2026-11-18", "amount": "-6840.50", "text": "Zahlungseingang ACME AG" },
+    { "date": "2026-11-16", "amount": "-30.00", "text": "TWINT-Gutschrift Max Mustermann" },
+    { "date": "2026-11-12", "amount": "30.00", "text": "TWINT-Belastung Kiosk Beispiel" },
+    { "date": "2026-11-11", "amount": "-729.05", "text": "Zahlungseingang Versicherung Muster" },
+    { "date": "2026-11-11", "amount": "2994.81", "text": "Inland Zahlung E-Banking Transfer Service Ltd" },
+    { "date": "2026-11-05", "amount": "-100.00", "text": "Zahlungseingang Anna Beispiel" }
+  ]
+}

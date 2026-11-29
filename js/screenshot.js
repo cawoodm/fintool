@@ -6,7 +6,7 @@
 // Untrusted text is rendered via textContent / input values only.
 
 import { getItem, setItem } from './storage.js';
-import { parseScreenshot, isoDate } from './ccparser.js';
+import { parseScreenshot, isoDate, transactionText } from './ccparser.js';
 import {
   parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu,
 } from './paymentrows.js';
@@ -343,11 +343,9 @@ async function processQueue() {
 // descriptor, foreign amount) goes into Text, joined with spaces like the bank's own
 // export; Notes stays empty for the user.
 function fromParsed(t) {
-  const parts = [t.merchant, t.details];
-  if (t.original_amount) parts.push(`${t.original_currency} ${t.original_amount}`);
   return {
     date: t.date,
-    text: parts.filter(Boolean).join(' '),
+    text: transactionText(t),
     amount: t.amount,
     category: '',
     subcategory: '',

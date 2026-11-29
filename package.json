@@ -1,7 +1,7 @@
 {
   "name": "fintool",
   "private": true,
-  "version": "0.20.0",
+  "version": "0.20.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,9 @@
     "publish": "pwsh ci/publish.ps1",
     "docker:build": "docker build -t fintool .",
     "docker:run": "docker run -d --restart always -p 8082:80 --name fintool fintool",
-    "docker": "npm run docker:build && npm run docker:run && start http://localhost:8082"
+    "docker": "npm run docker:build && npm run docker:run && start http://localhost:8082",
+    "fixtures:ocr": "node tests/tools/ocr-fixtures.mjs",
+    "test:private": "FINTOOL_PRIVATE_FIXTURES=../my-data/fintool/test-fixtures vitest run"
   },
   "devDependencies": {
     "papaparse": "^5.4.1",

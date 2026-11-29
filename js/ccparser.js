@@ -261,6 +261,11 @@ function stripTruncation(s) {
 function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currency = 'CHF' } = {}) {
   const txs = [];
   let current = null;
+  // A line with only a payee (no amount): if the amount sits a little lower — vertically
+  // centred between payee and date line — the next, amount-only line belongs to it.
+  let payeeOnly = null;
+  const heights = rows.map(r => r.y1 - r.y0).sort((a, b) => a - b);
+  const lineH = heights.length ? heights[Math.floor(heights.length / 2)] : 20;
   for (const row of rows) {
     const words = row.words.slice();
     while (words.length && CHEVRON.test(words.at(-1).text)) words.pop(); // row chevron
@@ -277,7 +282,10 @@ function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currenc
       current = null;
       continue;
     }
-    const { left, amount, amountText } = splitRow({ ...row, words }, width, profile);
+    let { left, amount } = splitRow({ ...row, words }, width, profile);
+    const above = payeeOnly && row.y0 - payeeOnly.y1 < lineH ? payeeOnly.text : '';
+    payeeOnly = null;
+    if (amount && !left && above) left = above;
     if (amount && left) {
       current = {
         merchant: left, amount: sgkbAmount(amount),
@@ -292,7 +300,7 @@ function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currenc
     const tail = words.filter(w => w.x0 >= profile.amountColumnMinX * width).map(w => w.text).join(' ');
     const tm = tail.match(/^([+\-−–])\s*([\d'’.,]+)$/);
     if (tm) {
-      const leftText = joinText(words.filter(w => w.x0 < profile.amountColumnMinX * width));
+      const leftText = joinText(words.filter(w => w.x0 < profile.amountColumnMinX * width)) || above;
       const digits = tm[2].replace(/\D/g, '');
       let amount = '';
       let warning = `Amount unreadable ("${tail}") — please enter it`;
@@ -305,7 +313,9 @@ function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currenc
       txs.push(current);
       continue;
     }
-    current = null; // title, month heading, etc.
+    // Title, month heading, or a payee whose amount follows on the next line.
+    if (!amount && words.every(w => w.x0 < profile.amountColumnMinX * width)) payeeOnly = { text: full, y1: row.y1 };
+    current = null;
   }
   const transactions = txs
     .filter(t => t.date) // never invent a date
@@ -321,4 +331,12 @@ function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currenc
       warnings: t.warnings,
     }));
   return { transactions, layout: 'sgkb', source: 'SGKB', rows: rows.map(r => joinText(r.words)) };
+}
+
+// The Text a parsed transaction gets in the import dialog / payments.csv: all recognised
+// text (merchant, location or descriptor, foreign amount) joined with spaces.
+export function transactionText(t) {
+  const parts = [t.merchant, t.details];
+  if (t.original_amount) parts.push(`${t.original_currency} ${t.original_amount}`);
+  return parts.filter(Boolean).join(' ');
 }

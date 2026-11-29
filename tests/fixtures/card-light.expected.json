@@ -1,0 +1,15 @@
+{
+  "description": "Synthetic credit-card app screenshot (light mode), layout of the spec's reference screenshot",
+  "captureDate": "2026-11-27",
+  "layout": "card",
+  "source": null,
+  "transactions": [
+    { "date": "2026-11-27", "amount": "63.90", "text": "Corner Shop 1234 Townsville, CH" },
+    { "date": "2026-11-27", "amount": "5.40", "text": "MINI MARKT EINS Villageton SG, CH" },
+    { "date": "2026-11-26", "amount": "47.50", "text": "Grocer M Hilltop", "pending": true },
+    { "date": "2026-11-26", "amount": "16.09", "text": "ROAD TOLL PAY SA Online transaction EUR 16.87" },
+    { "date": "2026-11-25", "amount": "8.90", "text": "Burger Place St. Gallen St. Gallen, CH" },
+    { "date": "2026-11-25", "amount": "16.60", "text": "RAIL CO Mobile Tic Online transaction" },
+    { "date": "2026-11-25", "amount": "11.82", "text": "SEASIDE EATING POINT FARO, PT EUR 12.35" }
+  ]
+}

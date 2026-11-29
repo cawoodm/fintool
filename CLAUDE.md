@@ -13,9 +13,15 @@ npm run publish             # Build with --base=/fintool/, push dist/* into ../c
 node examples/generate.mjs  # Regenerate the six-month sample CSVs (deterministic, seeded)
 
 npm test                    # Vitest — parsers + importer suites, seeded from examples/*.csv
+npm run test:private        # …plus the real-data import fixtures in ../my-data/fintool/test-fixtures
+npm run fixtures:ocr -- <dir>   # snapshot the app's OCR for new screenshot fixtures (<name>.ocr.json)
 ```
 
 No linter. `console.assert` calls in `app.js:main` warn in the browser console when row counts look unexpectedly low.
+
+## Import fixtures (screenshots / statements)
+
+`tests/screenshots.test.js` runs every `<name>.expected.json` in `tests/fixtures/` (synthetic, public) and in the folders of `FINTOOL_PRIVATE_FIXTURES` (real bank data — lives only in the private `my-data` repo, `fintool/test-fixtures/`, never here). Screenshots are tested through their OCR snapshot `<name>.ocr.json` (made by `tests/tools/ocr-fixtures.mjs` with the app's own browser OCR pipeline), statements through the `.csv`. Expected values are ground truth read off the image/file; a known OCR misread of a text is recorded as `acceptText` (+ `ocrIssue`). When a screenshot is shared for testing: real data → private folder; add a synthetic look-alike to `tests/fixtures/` for CI.
 
 ## Versioning (always)
 

@@ -219,3 +219,22 @@ describe('parseScreenshot — SGKB account layout', () => {
     expect(r.layout).toBe('card');
   });
 });
+
+describe('parseScreenshot — SGKB with the amount centred between payee and date line', () => {
+  const w = (y, text, x) => ({ text, x0: x, y0: y, x1: x + text.length * 20, y1: y + 32 });
+  const words = [
+    w(600, 'Hans', 50), w(600, 'Muster', 180),
+    w(630, "-1'000.00", 960), w(630, '>', 1210),
+    w(665, '27.11.2026', 50), w(665, '•', 260), w(665, 'TWINT-Belastung', 290),
+    w(750, 'Anna', 50), w(750, 'Beispiel', 180),
+    w(780, '+3000', 1000), w(780, '>', 1210),
+    w(815, '16.11.2026', 50), w(815, '•', 260), w(815, 'TWINT-Gutschrift', 290),
+  ];
+  it('takes the payee from the line above an amount-only line', () => {
+    const { transactions } = parseScreenshot({ words, width: 1290, height: 2796 }, { captureDate: '2026-11-28' });
+    expect(transactions.map(t => [t.date, t.amount, t.merchant])).toEqual([
+      ['2026-11-27', '1000.00', 'TWINT-Belastung Hans Muster'],
+      ['2026-11-16', '-30.00', 'TWINT-Gutschrift Anna Beispiel'],
+    ]);
+  });
+});
