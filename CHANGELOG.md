@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.27.0)
+
+- Import / Recategorize: the button is now just "Save", with a "Push to GitHub" checkbox next to it (checked by default). Unchecked, the payments are saved in this browser only (categories updated locally too) and queued for a later push
+- The header sync button shows the sync state: ↑n = n payment changes not pushed yet (orange), ↓ = changes on GitHub that couldn't be pulled. Clicking it pushes the queued changes in one commit (applied on top of whatever is on GitHub by then, categories.csv recomputed), then pulls the latest data
+- Auto-sync keeps unpushed changes: when newer data is pulled from GitHub, the queued changes are re-applied on top of it. Auto-sync now also checks once right after the app starts
+
 # 29.11.2026 (v0.26.1)
 
 - iPad: the import dialog no longer stays narrow after switching to another app and back. Its width now comes from the screen area itself instead of the viewport unit Safari can leave stale, and the dialog re-lays itself out whenever the page becomes visible again or is resized

@@ -10,6 +10,7 @@ import { getItem, setItem } from './storage.js';
 import { parseGithubUrl, listDataFolder, fetchOne, cleanToken } from './github.js';
 import { validateHeaders } from './importer.js';
 import { parseMappings } from './mappings.js';
+import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories } from './outbox.js';
 
 export const SYNC_INTERVAL_MS = 60_000;
 const SEEN_KEY = 'sync_seen'; // { url, files: { 'payments.csv': sha, … } }
@@ -37,6 +38,9 @@ export async function syncOnce() {
   const remote = await listDataFolder(loc, pat);
   const seen = loadSeen(url);
   const changed = [];
+  // Unpushed local changes (outbox) are re-applied on top of whatever is pulled, so a
+  // pull never loses them.
+  const ops = getOutbox();
   for (const [file, sha] of Object.entries(remote)) {
     if (seen[file] === sha) continue;
     const text = await fetchOne(loc, file, pat);
@@ -47,21 +51,28 @@ export async function syncOnce() {
       seen[file] = sha;
       continue;
     }
-    if (stripBom(text) !== stripBom(getItem(file))) {
+    const local = file === 'payments.csv' && ops.length ? replayOutbox(text, ops).text : text;
+    if (stripBom(local) !== stripBom(getItem(file))) {
       const v = validateHeaders(text, type);
-      if (!v.ok) throw new Error(`${file} on GitHub doesn't match the expected columns (missing: ${v.missing.join(', ')}) — not applied.`);
-      setItem(file, text);
+      if (!v.ok) throw Object.assign(new Error(`${file} on GitHub doesn't match the expected columns (missing: ${v.missing.join(', ')}) — not applied.`), { kind: 'invalid' });
+      setItem(file, local);
       changed.push(type);
     }
     seen[file] = sha;
   }
   saveSeen(url, seen);
+  // categories.csv must reflect the unpushed payments too.
+  if (ops.length && (changed.includes('payments') || changed.includes('categories'))) {
+    recomputeLocalCategories(getItem('payments.csv'), outboxMonths(ops));
+    if (!changed.includes('categories')) changed.push('categories');
+  }
   return { changed };
 }
 
 // Start the background loop. Calls onChange(types) after new data was applied and
 // onError(err) for failures (at most once per distinct message until a success).
-export function startAutoSync({ onChange = () => {}, onError = () => {}, intervalMs = SYNC_INTERVAL_MS } = {}) {
+// onOk() after every successful check.
+export function startAutoSync({ onChange = () => {}, onError = () => {}, onOk = () => {}, intervalMs = SYNC_INTERVAL_MS } = {}) {
   let running = false;
   let lastRun = 0;
   let lastError = '';
@@ -78,6 +89,7 @@ export function startAutoSync({ onChange = () => {}, onError = () => {}, interva
     try {
       const { changed } = await syncOnce();
       lastError = '';
+      onOk();
       if (changed.length) onChange(changed);
     } catch (e) {
       if (e.kind === 'auth' || e.status === 401) pausedToken = pat;
@@ -88,6 +100,7 @@ export function startAutoSync({ onChange = () => {}, onError = () => {}, interva
   }
 
   const timer = setInterval(() => tick(), intervalMs);
+  setTimeout(() => tick(), 2000); // first check soon after start
   // Catch up straight away when the tab comes back to the foreground.
   const onVisible = () => { if (!document.hidden) tick(); };
   document.addEventListener('visibilitychange', onVisible);

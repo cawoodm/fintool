@@ -609,3 +609,13 @@ table.data tr.row-sub td.col-subCategory, table.data tr.row-sub td.col-expenses 
 .cc-google { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer; }
 .cc-google:hover, .cc-google:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
 .cc-google svg { width: 16px; height: 16px; }
+
+/* Import dialog footer: "Push to GitHub" checkbox next to Save */
+.cc-push { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); white-space: nowrap; cursor: pointer; }
+.cc-push input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.cc-push:has(input:disabled) { opacity: 0.5; cursor: default; }
+
+/* Header sync button: unpushed (↑n) / unpulled (↓) state */
+#btn-refresh.dirty { border-color: #f59e0b; color: #b45309; }
+.sync-badge { font-size: 12px; font-weight: 600; line-height: 1; }
+.sync-badge[hidden] { display: none; }

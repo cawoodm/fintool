@@ -15,6 +15,7 @@ import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
 import { parseMappings, matchCategory, addMappingRule, wildcardToRegExp } from './mappings.js';
 import { applyRecategorization } from './recategorize.js';
+import { addToOutbox, replayOutbox, recomputeLocalCategories } from './outbox.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -866,22 +867,28 @@ function addManualRow() {
   $.rows.querySelector(`.cc-row[data-idx="${state.rows.indexOf(row)}"] .cc-text input`)?.focus();
 }
 
+// "Push to GitHub" checked (and a GitHub folder configured)?
+const pushing = () => !!ghLoc() && $.push.checked;
+
 function updateSummary() {
+  const loc0 = ghLoc();
+  $.push.disabled = !loc0;
+  if (!loc0) $.push.checked = false;
   if (state.mode === 'recat') {
     const changed = state.rows.filter(isChanged).length;
     const loc = ghLoc();
     $.summary.textContent = `${state.rows.length} payment${state.rows.length === 1 ? '' : 's'} · ${changed} changed`
-      + (loc ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' (saved in this browser only — no GitHub folder configured)');
+      + (!loc ? ' (saved in this browser only — no GitHub folder configured)' : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)');
     $.save.disabled = state.busy || !changed;
     return;
   }
   const total = state.rows.reduce((s, r) => s + (Number.isNaN(toMinor(r.amount)) ? 0 : toMinor(r.amount)), 0);
   const invalid = state.rows.filter(r => validateRow(r, { period: $.period.value }).length).length;
   const loc = ghLoc();
-  const target = loc ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' (no GitHub folder configured — set one in Import)';
+  const target = !loc ? ' → this browser only (no GitHub folder configured)' : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)';
   $.summary.textContent = `${state.rows.length} transaction${state.rows.length === 1 ? '' : 's'} · ${BILLED_CURRENCY} ${(total / 100).toFixed(2)}`
     + (invalid ? ` · ${invalid} need${invalid === 1 ? 's' : ''} fixing` : '') + target;
-  $.save.disabled = state.busy || !state.rows.length || !!invalid || !loc || !$.source.value.trim();
+  $.save.disabled = state.busy || !state.rows.length || !!invalid || !$.source.value.trim();
 }
 
 async function save() {
@@ -890,7 +897,6 @@ async function save() {
   const pat = getItem('github_pat');
   const source = $.source.value.trim();
   const period = $.period.value;
-  if (!loc) { setStatus('Configure a GitHub folder in Import first.', 'err'); return; }
   if (!source) { setStatus('Source is required.', 'err'); return; }
   const bad = state.rows.findIndex(r => validateRow(r, { period }).length);
   if (bad >= 0) { setStatus(`Transaction #${bad + 1} needs fixing before saving.`, 'err'); return; }
@@ -898,10 +904,12 @@ async function save() {
   const srcCounts = {};
   for (const r of state.rows) { const k = r.source || source; srcCounts[k] = (srcCounts[k] || 0) + 1; }
   const srcText = Object.entries(srcCounts).map(([k, n]) => `${n} ${k}`).join(', ');
-  const msg = `Append ${state.rows.length} transaction${state.rows.length === 1 ? '' : 's'} (${srcText}) to ${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}?`
+  const push = pushing();
+  const msg = `Append ${state.rows.length} transaction${state.rows.length === 1 ? '' : 's'} (${srcText}) to ${push ? `${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}` : `payments.csv in this browser${loc ? ' (push later with the sync button in the header)' : ''}`}?`
     + (dupCount ? `\n\n${dupCount} flagged as possible duplicate${dupCount === 1 ? '' : 's'} will be saved too.` : '');
   if (!confirm(msg)) return;
 
+  if (!push) return saveImportLocally(source, period, srcText);
   state.busy = true;
   updateSummary();
   setStatus('Saving to GitHub…');
@@ -950,6 +958,23 @@ async function save() {
   }
 }
 
+// "Push to GitHub" unchecked: append to the local payments.csv, recompute categories.csv
+// locally, and (with a GitHub folder) queue the rows in the outbox for a later push.
+function saveImportLocally(source, period, srcText) {
+  const records = state.rows.map(r => toPaymentRecord({ ...r, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }, r.source || source));
+  const months = [...new Set(records.map(r => r.Date.split('.').reverse().slice(0, 2).join('-')))];
+  const op = { kind: 'append', records, months, label: `Import ${records.length} transaction${records.length === 1 ? '' : 's'} (${srcText}) for ${period}` };
+  const text = replayOutbox(getItem('payments.csv') || '', [op]).text;
+  setItem('payments.csv', text);
+  recomputeLocalCategories(text, months);
+  if (ghLoc()) addToOutbox(op);
+  setItem('screenshot_source', source);
+  state.rows = [];
+  state.search = ''; if ($.search) $.search.value = '';
+  setStatus(`✓ Saved ${records.length} transaction${records.length === 1 ? '' : 's'} in this browser${ghLoc() ? ' — not on GitHub yet: push with the sync button in the header' : ''}. Reloading…`, 'ok');
+  setTimeout(() => location.reload(), 1500);
+}
+
 // --- recategorize existing payments --------------------------------------------
 
 // Fill categories from mappings.csv for every row whose Text matches a rule (overwrites).
@@ -973,7 +998,8 @@ async function saveRecategorization() {
   const changes = state.rows.filter(isChanged).map(r => ({ payment: r.payment, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }));
   if (!changes.length) return;
   const loc = ghLoc();
-  const where = loc ? `${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}` : 'payments.csv in this browser';
+  const push = pushing();
+  const where = push ? `${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}` : `payments.csv in this browser${loc ? ' (push later with the sync button in the header)' : ''}`;
   if (!confirm(`Change the category of ${changes.length} payment${changes.length === 1 ? '' : 's'} in ${where}?`)) return;
   state.busy = true;
   updateSummary();
@@ -983,7 +1009,7 @@ async function saveRecategorization() {
     let paymentsText;
     let commitUrl = null;
     let catNote = '';
-    if (loc) {
+    if (push) {
       const pat = getItem('github_pat');
       setStatus('Saving to GitHub…');
       await checkWritableRepo(loc, pat);
@@ -1006,10 +1032,14 @@ async function saveRecategorization() {
       }
     } else {
       paymentsText = transform(getItem('payments.csv') || '');
-      try {
-        const cat = getItem('categories.csv');
-        if (cat && result.months.length) setItem('categories.csv', recomputeCategories(cat, parsePayments(paymentsText), result.months, netIncomeByMonth(getItem('income.csv'))).text);
-      } catch { /* categories.csv format not supported locally — leave it */ }
+      recomputeLocalCategories(paymentsText, result.months);
+      // Queue for a later push (only the changes that applied locally).
+      if (loc && result.applied) {
+        const missed = new Set(result.missing);
+        const queued = changes.filter(c => !missed.has(c.payment));
+        addToOutbox({ kind: 'recat', changes: queued, months: result.months, label: `Recategorize ${queued.length} payment${queued.length === 1 ? '' : 's'}` });
+        catNote = ' Saved in this browser — push with the sync button in the header.';
+      }
     }
     setItem('payments.csv', paymentsText);
     const missing = result.missing.length ? ` ⚠ ${result.missing.length} payment${result.missing.length === 1 ? ' was' : 's were'} not found in the latest payments.csv (changed elsewhere?) and left as is.` : '';
@@ -1033,7 +1063,7 @@ function setMode(mode) {
   state.mode = mode;
   const recat = mode === 'recat';
   $.title.textContent = recat ? `Recategorize ${state.rows.length} payment${state.rows.length === 1 ? '' : 's'}` : 'Import transactions';
-  $.save.textContent = recat ? 'Save changes' : 'Save to GitHub';
+  $.save.textContent = 'Save';
   $.addRow.hidden = recat;
   $.applyMappings.hidden = !recat;
   $.reviewTitle.textContent = recat ? 'Payments' : 'Transactions';
@@ -1044,6 +1074,7 @@ function setMode(mode) {
 // rows currently visible in the Payments table) to change their categories.
 export async function openRecategorize(payments) {
   if (!modal) build();
+  $.push.checked = !!ghLoc();
   if (state.mode === 'import' && state.rows.length &&
       !confirm(`Discard the ${state.rows.length} unsaved imported transaction${state.rows.length === 1 ? '' : 's'} and recategorize instead?`)) return;
   if (payments.length > 500 && !confirm(`Recategorize ${payments.length} payments? Narrow the table with filters to work on fewer at a time.`)) return;
@@ -1091,7 +1122,8 @@ function build() {
     rows: el('div', { class: 'cc-rows' }),
     review: el('section', { class: 'cc-review', hidden: true }),
     summary: el('div', { class: 'cc-summary' }),
-    save: el('button', { type: 'button', class: 'btn-primary', textContent: 'Save to GitHub', disabled: true, onclick: save }),
+    save: el('button', { type: 'button', class: 'btn-primary', textContent: 'Save', disabled: true, onclick: save }),
+    push: el('input', { type: 'checkbox', checked: true, onchange: () => updateSummary() }),
   };
   // Applies immediately on selection (or when a typed "Other…" value is committed).
   $.setAllCombo = combo({ names: [], label: 'Set all empty categories to', onCommit: v => { state.setAllValue = v; setAllCategories(v); } });
@@ -1184,6 +1216,7 @@ function build() {
         $.summary,
         el('div', { class: 'cc-actions' },
           el('button', { type: 'button', class: 'btn-ghost', textContent: 'Cancel', onclick: cancelImport }),
+          $.pushLabel = el('label', { class: 'cc-push', title: 'Unchecked: save in this browser only — push later with the sync button in the header' }, $.push, 'Push to GitHub'),
           $.save)),
     ),
   );
@@ -1220,6 +1253,7 @@ function open() {
     setStatus('');
     renderRows();
   }
+  $.push.checked = !!ghLoc();
   modal.removeAttribute('hidden');
   if (!ghLoc()) setStatus('No GitHub folder configured (Import → GitHub) — needed to save.', 'err');
   updateSummary();

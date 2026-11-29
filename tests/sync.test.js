@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { syncOnce } from '../js/sync.js';
 import { getItem, setItem } from '../js/storage.js';
+import { addToOutbox, clearOutbox, pendingCount } from '../js/outbox.js';
 
 const HEAD = {
   income: 'Month,Pensum,Wage,Net Income,Bank Balance,Expenses,Profit/loss,Balance Diff',
@@ -78,5 +79,21 @@ describe('syncOnce', () => {
   it('reports a rejected token as an auth error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, statusText: '', headers: new Headers(), text: async () => '{"message":"Bad credentials"}' })));
     await expect(syncOnce()).rejects.toMatchObject({ kind: 'auth' });
+  });
+
+  it('keeps unpushed local changes (outbox) on top of a pulled payments.csv', async () => {
+    const remote = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { sha: k + '1', text: v }]));
+    vi.stubGlobal('fetch', fakeGithub(remote).fetchMock);
+    await syncOnce();
+    addToOutbox({ kind: 'append', records: [{ Source: 'CC', Date: '03.01.2026', Text: 'Local only', Amount: '7.00', Category: 'Food', SubCategory: '', Notes: '', Balance: '', Actual: '' }], months: ['2026-01'] });
+    remote['payments.csv'] = { sha: 'p2', text: files['payments.csv'] + 'SGKB,02.01.2026,New row,5,Food,,,,\r\n' };
+    const r = await syncOnce();
+    expect(r.changed).toContain('payments');
+    const local = getItem('payments.csv');
+    expect(local).toContain('New row');
+    expect(local).toContain('Local only');
+    expect(local.indexOf('New row')).toBeLessThan(local.indexOf('Local only'));
+    expect(pendingCount()).toBe(1);
+    clearOutbox();
   });
 });

@@ -1,4 +1,5 @@
 import { getItem, setItem, removeItem } from './storage.js';
+import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories } from './outbox.js';
 import { fetchGithubCsvs, cleanToken, testToken } from './github.js';
 
 const KEYS = {
@@ -98,7 +99,10 @@ export async function importFromGithub({ url, pat }) {
 
   setItem(KEYS.income, blobs.income);
   setItem(KEYS.categories, blobs.categories);
-  setItem(KEYS.payments, blobs.payments);
+  // Unpushed local changes (outbox) stay on top of the pulled payments.csv.
+  const ops = getOutbox();
+  setItem(KEYS.payments, ops.length ? replayOutbox(blobs.payments, ops).text : blobs.payments);
+  if (ops.length) recomputeLocalCategories(getItem(KEYS.payments), outboxMonths(ops));
   if (blobs.mappings != null) setItem('mappings.csv', blobs.mappings); // optional auto-categorisation rules
   setItem(GH_URL_KEY, trimmedUrl);
   // Only ever store a token here; never delete the saved one because a field was blank

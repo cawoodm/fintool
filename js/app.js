@@ -5,6 +5,7 @@ import { initChat, noteContextChange, recomputeCostPreview } from './chat.js';
 import { initImporter, loadDemoData, importFromGithub } from './importer.js';
 import { initScreenshotImporter, openRecategorize } from './screenshot.js';
 import { startAutoSync } from './sync.js';
+import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
 import { openIncomeDialog } from './income.js';
 import changelogText from '../CHANGELOG.md?raw';
 import { getItem, setItem } from './storage.js';
@@ -710,22 +711,52 @@ function wireDemoButton() {
   });
 }
 
-// Shown only when a GitHub source has been saved. Re-pulls the latest CSVs from
-// the stored URL/PAT (via importFromGithub) and reloads to re-render.
+// Sync button (shown once a GitHub source is saved). Shows the sync state:
+//   ↑n  — n payment changes saved in this browser only (outbox), not pushed yet
+//   ↓   — new data on GitHub that could not be pulled automatically (see its tooltip)
+// Click: push the outbox (if any), then re-pull the latest CSVs and reload.
+let syncState = { incoming: '' };
+function renderSyncButton() {
+  const btn = document.getElementById('btn-refresh');
+  if (!btn || btn.hidden) return;
+  let badge = btn.querySelector('.sync-badge');
+  if (!badge) { badge = document.createElement('span'); badge.className = 'sync-badge'; btn.append(badge); }
+  const n = pendingCount();
+  const parts = [n ? `↑${n}` : '', syncState.incoming ? '↓' : ''].filter(Boolean);
+  badge.textContent = parts.join(' ');
+  badge.hidden = !parts.length;
+  btn.classList.toggle('dirty', !!parts.length);
+  btn.title = [
+    n ? `${n} payment change${n === 1 ? '' : 's'} saved in this browser only — click to push to GitHub` : '',
+    syncState.incoming ? `GitHub has changes that weren't pulled: ${syncState.incoming} — click to pull` : '',
+    !parts.length ? 'In sync with GitHub (checked every minute) — click to re-pull the latest CSVs' : '',
+  ].filter(Boolean).join('\n');
+  btn.setAttribute('aria-label', parts.length ? `Sync with GitHub (${parts.join(' ')})` : 'Sync with GitHub');
+}
+
 function wireRefreshButton() {
   const btn = document.getElementById('btn-refresh');
   if (!btn) return;
   if (!getItem('github_url')) return;
   btn.removeAttribute('hidden');
+  renderSyncButton();
+  window.addEventListener(OUTBOX_EVENT, renderSyncButton);
+  window.addEventListener('storage', e => { if (e.key === '/fintool/outbox') renderSyncButton(); });
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     btn.classList.add('refreshing'); // spins the icon (see styles.css)
     try {
+      if (pendingCount()) {
+        const res = await pushOutbox();
+        const warn = [res.missing.length ? `${res.missing.length} recategorized payment${res.missing.length === 1 ? ' was' : 's were'} not found on GitHub (changed elsewhere) and left as is.` : '', res.catNote].filter(Boolean);
+        if (warn.length) alert(`Pushed ${res.pushed} payment change${res.pushed === 1 ? '' : 's'} to GitHub.\n\n${warn.join('\n')}`);
+      }
       await importFromGithub({ url: getItem('github_url'), pat: getItem('github_pat') });
     } catch (err) {
-      alert(`Couldn't refresh from GitHub: ${err.message}`);
+      alert(`Couldn't sync with GitHub: ${err.message}`);
       btn.disabled = false;
       btn.classList.remove('refreshing');
+      renderSyncButton();
       return;
     }
     location.reload();
@@ -864,7 +895,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   await main(open);
   // Background job: check GitHub for new data every minute while the app is open.
   startAutoSync({
-    onChange: types => { reloadData(types).catch(e => console.error('auto-sync reload failed', e)); },
-    onError: e => toast(`Auto-sync ${e.kind === 'auth' || e.status === 401 ? 'paused (token rejected — update it in Import)' : 'failed'}: ${String(e.message).split('\n')[0]}`, 'err'),
+    onChange: types => { syncState.incoming = ''; renderSyncButton(); reloadData(types).catch(e => console.error('auto-sync reload failed', e)); },
+    onOk: () => { if (syncState.incoming) { syncState.incoming = ''; renderSyncButton(); } },
+    onError: e => {
+      // Only a file that is on GitHub but couldn't be applied counts as "to pull".
+      if (e.kind === 'invalid') { syncState.incoming = String(e.message).split('\n')[0]; renderSyncButton(); }
+      toast(`Auto-sync ${e.kind === 'auth' || e.status === 401 ? 'paused (token rejected — update it in Import)' : 'failed'}: ${String(e.message).split('\n')[0]}`, 'err');
+    },
   });
 });
