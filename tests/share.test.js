@@ -99,3 +99,25 @@ describe('maskValue', () => {
     expect(maskValue('github_url', 'https://github.com/me/data')).toBe('https://github.com/me/data');
   });
 });
+
+describe('keeping the #cfg= link in the URL', () => {
+  it('a link is outdated as soon as a saved value differs from it', async () => {
+    const { shareLinkOutdated } = await import('../js/share.js');
+    setItem('github_url', 'https://github.com/o/r/tree/main/d');
+    setItem('github_pat', 'tok-1');
+    expect(shareLinkOutdated({ github_url: 'https://github.com/o/r/tree/main/d', github_pat: 'tok-1' })).toBe(false);
+    setItem('github_pat', 'tok-2'); // token changed
+    expect(shareLinkOutdated({ github_url: 'https://github.com/o/r/tree/main/d', github_pat: 'tok-1' })).toBe(true);
+  });
+
+  it('remembers handled links by fingerprint (never the secrets themselves)', async () => {
+    const { shareLinkId, seenShareLink, rememberShareLink } = await import('../js/share.js');
+    const hash = `#cfg=${encodeConfig({ github_pat: 'secret-token' })}`;
+    const id = shareLinkId(hash);
+    expect(seenShareLink(id)).toBe(false);
+    rememberShareLink(id);
+    expect(seenShareLink(id)).toBe(true);
+    expect(localStorage.getItem('/fintool/share_links_seen')).not.toContain('secret');
+    expect(shareLinkId(`#cfg=${encodeConfig({ github_pat: 'other' })}`)).not.toBe(id);
+  });
+});

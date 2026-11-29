@@ -9,7 +9,7 @@ import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
 import { openPaymentEditor } from './paymentedit.js';
 import { openIncomeDialog } from './income.js';
 import { getItem, setItem } from './storage.js';
-import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue } from './share.js';
+import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue, shareLinkId, seenShareLink, rememberShareLink, shareLinkOutdated, clearShareHash } from './share.js';
 import { isRejectedToken, tokenFingerprint } from './github.js';
 
 // fromMonth/toMonth are YYYY-MM strings, either may be '' / null (open-ended).
@@ -803,7 +803,16 @@ function wireRefreshButton() {
 function importSharedConfig() {
   const incoming = decodeConfig(location.hash);
   if (!incoming) return;
-  clearShareHash();
+  // The link stays in the address bar while it matches the saved settings (so "Add to Home
+  // Screen" keeps it) and is dropped once it doesn't (see share.js).
+  const id = shareLinkId(location.hash);
+  if (seenShareLink(id)) {
+    // Handled before (e.g. a home-screen icon that always opens this link): never ask
+    // again; if the settings were changed since, the link is outdated — drop it.
+    if (shareLinkOutdated(incoming)) clearShareHash();
+    return;
+  }
+  rememberShareLink(id);
   // A token GitHub has already rejected (401) in this browser is never re-imported —
   // old links/bookmarks kept putting a dead token back.
   if (incoming.github_pat && isRejectedToken(incoming.github_pat)) {
@@ -816,26 +825,22 @@ function importSharedConfig() {
     const keep = !confirm(`Replace your saved GitHub token?\n\nSaved:     ${tokenFingerprint(getItem('github_pat'))}\nFrom link: ${tokenFingerprint(incoming.github_pat)}\n\nCancel keeps the saved token.`);
     if (keep) { delete incoming.github_pat; d.overwrite = d.overwrite.filter(k => k !== 'github_pat'); }
   }
-  if (!d.new.length && !d.overwrite.length) return; // already in sync — don't nag
-  const lines = ['Import shared configuration?', ''];
-  if (d.new.length) {
-    lines.push('New:');
-    for (const k of d.new) lines.push(`  ${k}: ${maskValue(k, incoming[k])}`);
+  if (d.new.length || d.overwrite.length) {
+    const lines = ['Import shared configuration?', ''];
+    if (d.new.length) {
+      lines.push('New:');
+      for (const k of d.new) lines.push(`  ${k}: ${maskValue(k, incoming[k])}`);
+    }
+    if (d.overwrite.length) {
+      lines.push('Overwrite existing:');
+      for (const k of d.overwrite) lines.push(`  ${k}: ${maskValue(k, incoming[k])}`);
+    }
+    // Never write an empty value into storage (incoming is already filtered by decodeConfig;
+    // this guard makes the invariant explicit so a blank can never overwrite a real value).
+    if (confirm(lines.join('\n'))) for (const k of [...d.new, ...d.overwrite]) if (incoming[k]) setItem(k, incoming[k]);
   }
-  if (d.overwrite.length) {
-    lines.push('Overwrite existing:');
-    for (const k of d.overwrite) lines.push(`  ${k}: ${maskValue(k, incoming[k])}`);
-  }
-  if (!confirm(lines.join('\n'))) return;
-  // Never write an empty value into storage (incoming is already filtered by decodeConfig;
-  // this guard makes the invariant explicit so a blank can never overwrite a real value).
-  for (const k of [...d.new, ...d.overwrite]) if (incoming[k]) setItem(k, incoming[k]);
-}
-
-// Drop the #cfg=… fragment without reloading or adding a history entry
-// (also keeps the secrets out of the visible address bar).
-function clearShareHash() {
-  history.replaceState(null, '', location.pathname + location.search);
+  // Declined (or a rejected token left out): the link doesn't match what's saved — drop it.
+  if (shareLinkOutdated(decodeConfig(location.hash))) clearShareHash();
 }
 
 // Copy a share link (config + keys) to the clipboard. The link carries secrets in its hash.

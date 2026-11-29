@@ -1,6 +1,6 @@
 // Config share link: encode the user's stored GitHub URL/PAT + LLM API keys into a
 // base64url payload carried in the URL hash, and decode it back. Pure & network-free.
-import { getItem } from './storage.js';
+import { getItem, setItem } from './storage.js';
 
 export const SHARE_KEYS = ['github_url', 'github_pat', 'anthropic_key', 'openrouter_key'];
 
@@ -71,4 +71,49 @@ export function maskValue(key, value) {
   const s = String(value);
   if (s.length <= 8) return '•••';
   return `${s.slice(0, 4)}•••${s.slice(-4)}`;
+}
+
+// --- keeping the link in the address bar ------------------------------------------------
+//
+// The #cfg= link stays in the URL while it matches the saved settings, so "Add to Home
+// Screen" (which saves the current URL) keeps the credentials. It is removed as soon as
+// it no longer matches — a setting (e.g. the token) was changed, or the link was declined
+// — so a stale link can never put old values back. Links already handled in this browser
+// are remembered (by a hash, not the secrets) and never prompt again.
+
+const SEEN_KEY = 'share_links_seen';
+
+// Short fingerprint of a #cfg= payload (FNV-1a) — stored instead of the link itself.
+export function shareLinkId(hash) {
+  const s = String(hash || '').replace(/^#/, '');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+
+export function seenShareLink(id) {
+  try { return (JSON.parse(getItem(SEEN_KEY) || '[]') || []).includes(id); } catch { return false; }
+}
+
+export function rememberShareLink(id) {
+  let list = [];
+  try { list = JSON.parse(getItem(SEEN_KEY) || '[]') || []; } catch { list = []; }
+  if (!list.includes(id)) list.push(id);
+  setItem(SEEN_KEY, JSON.stringify(list.slice(-20)));
+}
+
+// True when a link's values are no longer what this browser has saved.
+export function shareLinkOutdated(incoming) {
+  return Object.keys(incoming || {}).some(k => (getItem(k) || '') !== incoming[k]);
+}
+
+export function clearShareHash() {
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+// Call after a shared setting changed: drop the #cfg= link if it no longer matches.
+export function dropShareHashIfOutdated() {
+  if (typeof location === 'undefined') return;
+  const incoming = decodeConfig(location.hash);
+  if (incoming && shareLinkOutdated(incoming)) clearShareHash();
 }

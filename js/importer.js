@@ -1,4 +1,5 @@
 import { getItem, setItem, removeItem } from './storage.js';
+import { dropShareHashIfOutdated } from './share.js';
 import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories } from './outbox.js';
 import { fetchGithubCsvs, cleanToken, testToken } from './github.js';
 
@@ -108,6 +109,7 @@ export async function importFromGithub({ url, pat }) {
   // Only ever store a token here; never delete the saved one because a field was blank
   // (clearing the token field itself is the explicit way to remove it).
   if (trimmedPat) setItem(GH_PAT_KEY, trimmedPat);
+  dropShareHashIfOutdated();
 }
 
 // Save (or clear when blank) a GitHub setting typed into the Import dialog.
@@ -115,6 +117,7 @@ export function saveGithubSetting(key, value) {
   const v = key === GH_PAT_KEY ? cleanToken(value) : (value || '').trim();
   if (v) setItem(key, v);
   else removeItem(key);
+  dropShareHashIfOutdated(); // a #cfg= link with the old value must not stay in the URL
 }
 
 export function initImporter(onReload) {

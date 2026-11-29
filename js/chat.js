@@ -1,6 +1,7 @@
 import { filterByDateString, filterByMonthIso } from './parsers.js';
 import { getItem, setItem, removeItem } from './storage.js';
 import { getProvider, PROVIDERS } from './providers.js';
+import { dropShareHashIfOutdated } from './share.js';
 
 const PROVIDER_STORAGE = 'provider';
 const MODEL_CUSTOM_STORAGE = 'openrouter_model_custom';
@@ -598,6 +599,7 @@ export function initChat(stateRef) {
   const persistKey = () => {
     const k = dom.keyInput.value.trim();
     if (k) setItem(provider.keyStorageKey, k); else removeItem(provider.keyStorageKey);
+    dropShareHashIfOutdated(); // a #cfg= link with the old key must not stay in the URL
     dom.stateEl.textContent = k ? '✓ key saved locally' : 'key cleared';
     recomputeCostPreview();
   };
