@@ -45,11 +45,15 @@ try {
     const mime = extname(file).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg';
     const b64 = readFileSync(file).toString('base64');
     const out = await page.evaluate(async ({ b64, mime }) => {
-      const { createOcrWorker, recognize } = await import('/js/ocr.js');
+      const { createOcrWorker, recognize, recognizeRegions } = await import('/js/ocr.js');
+      const { parseScreenshot, amountRegions, sparkAmountWords } = await import('/js/ccparser.js');
       const blob = await (await fetch(`data:${mime};base64,${b64}`)).blob();
       const w = await createOcrWorker();
       try {
         const r = await recognize(w, blob);
+        // Same second pass as the import dialog: re-read amounts the full-page pass skipped.
+        const regions = amountRegions(parseScreenshot(r, {}));
+        if (regions.length) r.words = [...r.words, ...sparkAmountWords(await recognizeRegions(w, blob, regions))];
         // Round boxes: smaller files, and sub-pixel noise doesn't matter to the parser.
         r.words = r.words.map(x => ({ text: x.text, conf: Math.round(x.conf), x0: Math.round(x.x0), y0: Math.round(x.y0), x1: Math.round(x.x1), y1: Math.round(x.y1) }));
         return r;

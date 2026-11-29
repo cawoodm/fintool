@@ -6,7 +6,7 @@
 // Untrusted text is rendered via textContent / input values only.
 
 import { getItem, setItem } from './storage.js';
-import { parseScreenshot, isoDate, transactionText } from './ccparser.js';
+import { parseScreenshot, isoDate, transactionText, amountRegions, sparkAmountWords } from './ccparser.js';
 import {
   parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu, euToIso, validIsoDate,
 } from './paymentrows.js';
@@ -354,7 +354,7 @@ async function processQueue() {
   const myRun = ++state.run;
   try {
     setStatus('Loading OCR engine (first run downloads ~10 MB language data)…');
-    const [{ createOcrWorker, recognize }] = await Promise.all([import('./ocr.js'), loadGithubExisting()]);
+    const [{ createOcrWorker, recognize, recognizeRegions }] = await Promise.all([import('./ocr.js'), loadGithubExisting()]);
     const worker = await createOcrWorker(m => {
       if (m.status === 'recognizing text') $.progress.value = m.progress;
     });
@@ -366,12 +366,21 @@ async function processQueue() {
       setStatus(`Reading screenshot ${num} of ${state.images.length}…`);
       $.progress.value = 0;
       let ocr = await recognize(worker, im.blob);
+      let variant = 0;
       if (myRun !== state.run) return;
       if (!parseScreenshot(ocr, { captureDate: im.captureDate, currency: BILLED_CURRENCY }).transactions.length) {
         setStatus(`Retrying screenshot ${num} with alternate preprocessing…`);
         const alt = await recognize(worker, im.blob, { variant: 1 });
         if (myRun !== state.run) return;
-        if (parseScreenshot(alt, { captureDate: im.captureDate, currency: BILLED_CURRENCY }).transactions.length) ocr = alt;
+        if (parseScreenshot(alt, { captureDate: im.captureDate, currency: BILLED_CURRENCY }).transactions.length) { ocr = alt; variant = 1; }
+      }
+      // Amounts the full-page pass skipped (Sparkasse cards): re-read just those areas.
+      const regions = amountRegions(parseScreenshot(ocr, { captureDate: im.captureDate, currency: BILLED_CURRENCY }));
+      if (regions.length) {
+        setStatus(`Re-reading ${regions.length} missing amount${regions.length === 1 ? '' : 's'} in screenshot ${num}…`);
+        const extra = sparkAmountWords(await recognizeRegions(worker, im.blob, regions, { variant }));
+        if (myRun !== state.run) return;
+        if (extra.length) ocr = { ...ocr, words: [...ocr.words, ...extra] };
       }
       if (!state.images.includes(im)) continue; // removed while it was being read
       im.ocr = ocr;

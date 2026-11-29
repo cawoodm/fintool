@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 29.11.2026 (v0.16.2 – v0.31.0)
+# 29.11.2026 (v0.16.2 – v0.31.1)
 
+- **v0.31.1** · Sparkasse screenshots: when OCR skips an amount (it happens to a lone amount line now and then), the app now re-reads just that part of the screenshot and usually recovers it — e.g. the −1.200,00 € that was missing before. Only if that fails too is the payment listed with an empty amount to fill in
 - **v0.31.0** · New screenshot importer for the Sparkasse app ("Transaction search" list, light or dark): payments get Source SPARK, payee + purpose as Text (cut-off "…" tails dropped), the date of each card, and the amount in EUR as shown — "−" = money out (positive), green = money in (negative), like the existing SPARK rows. A payment whose amount couldn't be read is kept with an empty amount and a warning
 - **v0.30.3** · The version next to the FinTool title now opens the changelog on GitHub in a new tab (instead of a pop-up in the app)
 - **v0.30.2** · Import / Edit dialog: all inputs and drop-downs have the same height; on iPhone the date field was taller (and wider) than the fields next to it

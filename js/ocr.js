@@ -84,3 +84,23 @@ export async function recognize(worker, blob, opts = {}) {
   const { data } = await worker.recognize(canvas, {}, { blocks: true, text: true });
   return { words: flattenWords(data), width, height, text: data.text || '', dark };
 }
+
+// Re-read only some areas of the screenshot (each crop recognised on its own), e.g. a
+// lone amount line the full-page layout analysis skipped. Regions are in the coordinates
+// of recognize()'s result; returned words are mapped back to those coordinates.
+export async function recognizeRegions(worker, blob, regions, opts = {}) {
+  if (!regions.length) return [];
+  const { canvas } = await preprocess(blob, opts);
+  const words = [];
+  for (const r of regions) {
+    const w = Math.max(1, r.x1 - r.x0);
+    const h = Math.max(1, r.y1 - r.y0);
+    const crop = document.createElement('canvas');
+    crop.width = w;
+    crop.height = h;
+    crop.getContext('2d').drawImage(canvas, r.x0, r.y0, w, h, 0, 0, w, h);
+    const { data } = await worker.recognize(crop, {}, { blocks: true });
+    for (const x of flattenWords(data)) words.push({ ...x, x0: x.x0 + r.x0, x1: x.x1 + r.x0, y0: x.y0 + r.y0, y1: x.y1 + r.y0 });
+  }
+  return words;
+}

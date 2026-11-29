@@ -384,6 +384,9 @@ function parseSpark({ width, height }, rows, { profile = DEFAULT_PROFILE } = {})
       if (current?.lines.length) {
         current.amount = '';
         current.warnings.push('Amount not read — please enter it (− in the app = money out)');
+        // Where the amount should be (right half, between the card's text and the next
+        // card) — the importer re-reads just this area (see amountRegions).
+        current.amountRegion = { x0: Math.round(0.4 * width), y0: current.lastY1 + 2, x1: width, y1: Math.max(current.lastY1 + 3, row.y0 - 2) };
         txs.push(current);
       }
       const [, d, m, y] = ws[0].text.match(DATE_ONLY);
@@ -403,7 +406,7 @@ function parseSpark({ width, height }, rows, { profile = DEFAULT_PROFILE } = {})
       continue;
     }
     const line = cleanMerchant(text);
-    if (line && !NOISE_RE.test(line)) current.lines.push(line);
+    if (line && !NOISE_RE.test(line)) { current.lines.push(line); current.lastY1 = row.y1; }
   }
   const transactions = txs.map(t => ({
     date: t.date,
@@ -415,8 +418,35 @@ function parseSpark({ width, height }, rows, { profile = DEFAULT_PROFILE } = {})
     details: '',
     status: 'posted',
     warnings: t.warnings,
+    ...(t.amountRegion ? { amountRegion: t.amountRegion } : {}),
   }));
   return { transactions, layout: 'spark', source: 'SPARK', rows: rows.map(r => joinText(r.words)) };
+}
+
+// Regions (OCR image coordinates) where a Sparkasse card's amount wasn't recognised.
+// Tesseract's page layout analysis occasionally skips a lone amount line; read on its own
+// (a crop of just that area) it is recognised fine.
+export function amountRegions(parsed) {
+  return (parsed.transactions || []).map(t => t.amountRegion).filter(Boolean);
+}
+
+// From the words OCR found in such a crop, keep only rows that are a Sparkasse amount
+// ("−1.200,00 €"), so card borders or cut-off text can't leak into a transaction.
+export function sparkAmountWords(words) {
+  const out = [];
+  for (const r of groupRows(words)) {
+    // The amount may share its line with a stray glyph (card border, cut-off text):
+    // take the longest run of words that is exactly an amount.
+    let best = null;
+    for (let i = 0; i < r.words.length; i++) {
+      for (let j = r.words.length; j > i; j--) {
+        const run = r.words.slice(i, j);
+        if (SPARK_AMOUNT.test(joinText(run)) && (!best || run.length > best.length)) best = run;
+      }
+    }
+    if (best) out.push(...best);
+  }
+  return out;
 }
 
 // Payee + purpose; the purpose's cut-off tail ("08.11…", "UH…") and a dangling "DATUM"
