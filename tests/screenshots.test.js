@@ -9,7 +9,10 @@
 //
 // expected.json: { captureDate?, layout, source, skippedRepayments?, transactions: [
 //   { date: "YYYY-MM-DD", amount: "12.50", text: "…", pending?: true,
-//     acceptText?: "known OCR misread of text", ocrIssue?: "why" } ] }
+//     acceptText?: "known OCR misread of text", ocrIssue?: "why",
+//     category?: "…", subcategory?: "…" } ] }
+// category/subcategory are checked when given, using the folder's mappings.csv (or
+// ../data/mappings.csv — the real rules next to the real data).
 // Dates, amounts and the number of transactions must match exactly; the Text must match
 // after collapsing whitespace.
 
@@ -18,6 +21,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve, delimiter } from 'node:path';
 import { parseScreenshot, transactionText } from '../js/ccparser.js';
 import { parseCembraCsv } from '../js/cembracsv.js';
+import { parseMappings, matchCategory } from '../js/mappings.js';
 
 const dirs = [resolve('tests/fixtures'), ...(process.env.FINTOOL_PRIVATE_FIXTURES || '').split(delimiter).filter(Boolean).map(d => resolve(d))];
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -44,9 +48,18 @@ for (const dir of dirs) {
         expect(result.layout).toBe(exp.layout);
         expect(result.source ?? null).toBe(exp.source ?? null);
         if ('skippedRepayments' in exp) expect(result.skipped?.repayments).toBe(exp.skippedRepayments);
-        const got = result.transactions.map(t => ({
-          date: t.date, amount: t.amount, text: norm(transactionText(t)), ...(t.status === 'pending' ? { pending: true } : {}),
-        }));
+        const mapFile = [join(dir, 'mappings.csv'), join(dir, '..', 'data', 'mappings.csv')].find(f => existsSync(f));
+        const mappings = mapFile ? parseMappings(readFileSync(mapFile, 'utf8')) : [];
+        const got = result.transactions.map((t, i) => {
+          const text = norm(transactionText(t));
+          const row = { date: t.date, amount: t.amount, text, ...(t.status === 'pending' ? { pending: true } : {}) };
+          if (exp.transactions[i] && 'category' in exp.transactions[i]) {
+            const m = matchCategory(text, mappings);
+            row.category = m?.category || '';
+            row.subcategory = m?.subcategory || '';
+          }
+          return row;
+        });
         // `acceptText` documents a known OCR misread of the true `text` (e.g. "Ü" read as "U");
         // either is accepted for that row. Dates and amounts must always be exact.
         const want = exp.transactions.map((t, i) => {

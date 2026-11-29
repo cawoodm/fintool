@@ -157,18 +157,25 @@ export async function listDataFolder(loc, pat) {
   if (!res.ok) throw fail(res, text, `listing ${loc.path || '/'}`, token);
   if (!Array.isArray(json)) throw new GithubError(`${loc.path} is not a folder.`, { kind: 'other' });
   const out = {};
-  for (const e of json) if (FILES.includes(e.name) && e.type === 'file') out[e.name] = e.sha;
+  for (const e of json) if ((FILES.includes(e.name) || e.name === 'mappings.csv') && e.type === 'file') out[e.name] = e.sha;
   return out;
+}
+
+// Optional mappings.csv from the same folder: its text, or null when it doesn't exist.
+export async function fetchMappings(loc, pat) {
+  try { return await fetchOne(loc, 'mappings.csv', pat); }
+  catch (e) { if (/not found/i.test(e.message)) return null; throw e; }
 }
 
 // Fetch the three CSVs from a GitHub directory URL. Returns { income, categories,
 // payments } text blobs. Does NOT touch storage — the caller validates and saves.
 export async function fetchGithubCsvs(url, pat) {
   const loc = parseGithubUrl(url);
-  const [income, categories, payments] = await Promise.all(
-    FILES.map((f) => fetchOne(loc, f, pat))
-  );
-  return { income, categories, payments };
+  const [income, categories, payments, mappings] = await Promise.all([
+    ...FILES.map((f) => fetchOne(loc, f, pat)),
+    fetchMappings(loc, pat).catch(() => null), // optional — never fails the import
+  ]);
+  return { income, categories, payments, mappings };
 }
 
 // ---------------------------------------------------------------------------

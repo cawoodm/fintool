@@ -9,6 +9,7 @@
 import { getItem, setItem } from './storage.js';
 import { parseGithubUrl, listDataFolder, fetchOne, cleanToken } from './github.js';
 import { validateHeaders } from './importer.js';
+import { parseMappings } from './mappings.js';
 
 export const SYNC_INTERVAL_MS = 60_000;
 const SEEN_KEY = 'sync_seen'; // { url, files: { 'payments.csv': sha, … } }
@@ -40,6 +41,12 @@ export async function syncOnce() {
     if (seen[file] === sha) continue;
     const text = await fetchOne(loc, file, pat);
     const type = TYPES[file];
+    if (file === 'mappings.csv') {
+      // Rules for auto-categorising imports — stored, nothing to re-render.
+      if (stripBom(text) !== stripBom(getItem(file))) { parseMappings(text); setItem(file, text); }
+      seen[file] = sha;
+      continue;
+    }
     if (stripBom(text) !== stripBom(getItem(file))) {
       const v = validateHeaders(text, type);
       if (!v.ok) throw new Error(`${file} on GitHub doesn't match the expected columns (missing: ${v.missing.join(', ')}) — not applied.`);

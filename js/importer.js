@@ -99,6 +99,7 @@ export async function importFromGithub({ url, pat }) {
   setItem(KEYS.income, blobs.income);
   setItem(KEYS.categories, blobs.categories);
   setItem(KEYS.payments, blobs.payments);
+  if (blobs.mappings != null) setItem('mappings.csv', blobs.mappings); // optional auto-categorisation rules
   setItem(GH_URL_KEY, trimmedUrl);
   // Only ever store a token here; never delete the saved one because a field was blank
   // (clearing the token field itself is the explicit way to remove it).

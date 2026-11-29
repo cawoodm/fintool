@@ -10,9 +10,10 @@ import { parseScreenshot, isoDate, transactionText } from './ccparser.js';
 import {
   parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu,
 } from './paymentrows.js';
-import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv } from './github.js';
+import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
+import { parseMappings, matchCategory } from './mappings.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -117,6 +118,8 @@ async function loadGithubExisting() {
     if (!f) throw new Error(`${paymentsPath(loc)} not found`);
     const rows = parsePayments(f.text);
     useExisting(rows, rows.length);
+    // Fresh auto-categorisation rules (optional file).
+    try { const m = await fetchMappings(loc, getItem('github_pat')); if (m != null) setItem('mappings.csv', m); } catch { /* keep the stored ones */ }
     $.warn.hidden = true;
   } catch (e) {
     $.warn.textContent = `⚠ Couldn't read payments.csv from GitHub: ${e.message} — duplicates and categories use the locally loaded data instead.`;
@@ -222,7 +225,23 @@ function parseImage(im) {
   const inPeriod = transactions.filter(t => t.date.startsWith(period));
   im.outside = transactions.length - inPeriod.length;
   // A recognised bank layout fixes the Source (e.g. SGKB); otherwise the Source field applies.
-  return inPeriod.map(t => ({ ...fromParsed(t), img: im, source: source || '' }));
+  const mappings = loadMappings();
+  return inPeriod.map(t => applyMapping({ ...fromParsed(t), img: im, source: source || '' }, mappings));
+}
+
+// Auto-categorisation rules from mappings.csv (stored by Import/Refresh/auto-sync and
+// refreshed when an import starts). A broken file just means no auto-categories.
+function loadMappings() {
+  try { return parseMappings(getItem('mappings.csv') || ''); }
+  catch (e) { setStatus(`mappings.csv ignored: ${e.message}`, 'err'); return []; }
+}
+
+// Fill Category/SubCategory from the first matching rule (only if not set yet).
+function applyMapping(row, mappings) {
+  if (row.category) return row;
+  const m = matchCategory(row.text, mappings);
+  if (!m) return row;
+  return { ...row, category: m.category, subcategory: m.subcategory, mapped: m.match };
 }
 
 // Replace an image's rows in place (keeps their position among the other rows).
@@ -381,6 +400,7 @@ function flagsFor() {
       f.push({ kind: 'dup', text: `Possible duplicate of #${dups[i].batch[0] + 1}: ${isoToEu(o.date)} · ${fmtAmount(o.amount)}` });
     }
     if (r.source) f.push({ kind: 'info', text: `Source: ${r.source}` });
+    if (r.mapped && r.category) f.push({ kind: 'info', text: `Category from mapping "${r.mapped}"` });
     if (toMinor(r.amount) < 0) f.push({ kind: 'info', text: 'Money in' });
     if (r.pending) f.push({ kind: 'warn', text: 'Pending' });
     for (const w of r.warnings) f.push({ kind: 'warn', text: w });
@@ -451,6 +471,7 @@ function combo({ names, value = '', disabled = false, label, onInput = () => {},
 function setAllCategories(category) {
   for (const r of state.rows) {
     r.category = category;
+    r.mapped = null; // chosen by the user now
     if (!subcategoryNames(category).includes(r.subcategory)) r.subcategory = '';
   }
   renderRows();
@@ -484,7 +505,7 @@ function renderRows() {
     const sub = el('label', { class: 'cc-field cc-subcategory' }, 'SubCategory', subCombo.root);
     const catCombo = combo({
       names: categoryNames(r.category), value: r.category, label: 'Category',
-      onInput: v => { r.category = v; refreshFlags(); },
+      onInput: v => { r.category = v; r.mapped = null; refreshFlags(); },
       onCommit: v => {
         r.category = v;
         if (!subcategoryNames(v).includes(r.subcategory)) r.subcategory = '';

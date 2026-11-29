@@ -65,6 +65,14 @@ The camera button (or pasting an image anywhere on the page) opens the screensho
 
 The header's upload button also takes a **Cembra (Certo! Mastercard) statement CSV**: rows get Source `CC`, Text in the same style as existing CC rows (foreign-currency details stripped), the transaction date for foreign purchases, refunds as negative amounts, and card repayments ("Ihre Zahlung") are skipped. Possible duplicates are flagged when an existing payment has the same amount within ±2 days.
 
+**Automatic categories.** If the data folder contains a `mappings.csv` (`match,category,subcategory`), imported rows get their Category/SubCategory from the first row whose `match` fits the Text — PowerShell-style wildcards, case-insensitive, matching the whole Text (`coop*`, `*sbb*`, `spar *`). Rows show which rule matched; you can still change them.
+
+```
+match,category,subcategory
+coop*,Food,Groceries
+*sbb*,Vehicles,Transport
+```
+
 Two screenshot layouts are recognised automatically: the credit-card app (date headings such as *Today* / *25 November 2026*) and the **SGKB** account list (booking date on the line under each payee). SGKB transactions get Source `SGKB` regardless of the Source field, Text `<descriptor> <payee>` (e.g. `TWINT-Belastung Hans Muster`), and SGKB's sign convention (outgoing positive, incoming negative). If OCR drops the decimal point (`+3000` for `+ 30.00`), it is restored from SGKB's fixed two decimals and flagged; amounts that still can't be read are left empty and flagged.
 
 Rows are appended to the raw file text, so existing bytes (BOM, CRLF, quoting) are untouched. Writes use the blob SHA as an optimistic lock: on conflict the file is refetched and re-appended (max 3 retries); if a concurrent write added a date+amount match you're asked to review again; after a lost response the file is checked before retrying so nothing is appended twice. All recognised text — merchant, location/descriptor and foreign amount (`EUR 16.87`) — goes into Text; Notes is left for you.

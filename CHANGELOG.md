@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.21.0)
+
+- Automatic categories on import: screenshots and Cembra statements get Category/SubCategory from `mappings.csv` in the data folder (`match,category,subcategory`; PowerShell-style wildcards such as `coop*` or `*sbb*`, case-insensitive, first match wins). Each row shows the rule that matched and can still be changed
+- `mappings.csv` is loaded with Import → GitHub, Refresh and auto-sync, and refreshed when an import starts; the file is optional
+
 # 29.11.2026 (v0.20.1)
 
 - Import tests for screenshots and statements: every format has a fixture with hand-checked expected results — synthetic card-app (light/dark), SGKB list and Cembra CSV in this repo; the real SGKB screenshot and Cembra statement in the private data repo (`npm run test:private`)
