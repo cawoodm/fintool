@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.22.3)
+
+- Import / Recategorize: deleting a transaction (or any redraw of the list, e.g. after Set all empty, Apply mappings or a new category via Other…) keeps the scroll position instead of jumping back to the top of the dialog
+
 # 29.11.2026 (v0.22.2)
 
 - Import / Recategorize: "Set all categories to" is now **"Set all empty categories to"** — it only fills transactions without a category, leaving ones you chose or that came from a mapping; it reports how many it filled and returns to "— none —"

@@ -588,6 +588,22 @@ function renderFlags(container, f) {
 }
 
 function renderRows() {
+  // Redrawing replaces the whole list, which would make the browser jump to the top of
+  // the dialog (e.g. after deleting a row). Keep the scroll position.
+  const scroller = modal?.querySelector('.cc-body');
+  const scrollTop = scroller ? scroller.scrollTop : 0;
+  if (scroller) scroller.style.minHeight = `${scroller.scrollHeight}px`; // no collapse while redrawing
+  try {
+    renderRowsNow();
+  } finally {
+    if (scroller) {
+      scroller.style.minHeight = '';
+      scroller.scrollTop = Math.min(scrollTop, scroller.scrollHeight - scroller.clientHeight);
+    }
+  }
+}
+
+function renderRowsNow() {
   const flags = flagsFor();
   const flagEls = [];
   $.rows.replaceChildren(...state.rows.map((r, idx) => {
