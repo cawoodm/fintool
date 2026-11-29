@@ -236,7 +236,7 @@ function renderLayout() {
 function imageLabel(im) {
   if (!im.done) return im.failed ? 'Not read' : 'Waiting…';
   const n = imageRows(im).length;
-  const prefix = im.layout === 'sgkb' ? 'SGKB · ' : im.layout === 'cembra' ? 'CC statement · ' : '';
+  const prefix = im.layout === 'sgkb' ? 'SGKB · ' : im.layout === 'spark' ? 'Sparkasse · ' : im.layout === 'cembra' ? 'CC statement · ' : '';
   const skipped = im.skipped?.repayments ? ` · ${im.skipped.repayments} card repayment${im.skipped.repayments === 1 ? '' : 's'} skipped` : '';
   return `${prefix}${n} transaction${n === 1 ? '' : 's'}${skipped}`;
 }

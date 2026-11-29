@@ -9,7 +9,8 @@
 //
 // expected.json: { captureDate?, layout, source, skippedRepayments?, transactions: [
 //   { date: "YYYY-MM-DD", amount: "12.50", text: "…", pending?: true,
-//     acceptText?: "known OCR misread of text", ocrIssue?: "why",
+//     acceptText?: "known OCR misread of text", acceptAmount?: "" (OCR missed the amount),
+//     ocrIssue?: "why",
 //     category?: "…", subcategory?: "…" } ] }
 // category/subcategory are checked when given, using the folder's mappings.csv (or
 // ../data/mappings.csv — the real rules next to the real data).
@@ -63,9 +64,11 @@ for (const dir of dirs) {
         // `acceptText` documents a known OCR misread of the true `text` (e.g. "Ü" read as "U");
         // either is accepted for that row. Dates and amounts must always be exact.
         const want = exp.transactions.map((t, i) => {
-          const { acceptText, ocrIssue, ...rest } = t;
+          const { acceptText, acceptAmount, ocrIssue, ...rest } = t;
           const text = acceptText && got[i] && norm(got[i].text) === norm(acceptText) ? norm(acceptText) : norm(t.text);
-          return { ...rest, text };
+          // acceptAmount: the amount the import shows when OCR missed it (usually "" = to be entered).
+          const amount = acceptAmount !== undefined && got[i] && got[i].amount === acceptAmount ? acceptAmount : rest.amount;
+          return { ...rest, amount, text };
         });
         expect(got).toEqual(want);
       });

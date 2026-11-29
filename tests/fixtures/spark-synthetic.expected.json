@@ -1,0 +1,13 @@
+{
+  "description": "Synthetic Sparkasse app 'Transaction search' list (dark mode, fictional payees), same layout as the bank app",
+  "captureDate": "2026-11-29",
+  "layout": "spark",
+  "source": "SPARK",
+  "transactions": [
+    { "date": "2026-11-27", "amount": "950.00", "text": "Erika Beispiel rent december" },
+    { "date": "2026-11-20", "amount": "1240.50", "text": "Musterhaus GmbH Bike repair" },
+    { "date": "2026-11-18", "amount": "-75.00", "text": "Max Mustermann refund tickets 2/2" },
+    { "date": "2026-11-10", "amount": "4.90", "text": "Entgeltabrechnung siehe Anlage" },
+    { "date": "2026-11-03", "amount": "310.25", "text": "BEISPIEL HANDEL UND SERVICE GESELLSCHAFT MBH RECHNUNG 2026/118" }
+  ]
+}

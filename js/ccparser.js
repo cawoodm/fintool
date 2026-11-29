@@ -142,7 +142,9 @@ function cleanMerchant(s) {
 // Main entry. Returns { transactions: [...], rows } — rows for debugging.
 export function parseScreenshot(ocr, opts = {}) {
   const rows = groupRows(ocr.words);
-  if (detectLayout(rows) === 'sgkb') return parseSgkb(ocr, rows, opts);
+  const layout = detectLayout(rows, ocr.width);
+  if (layout === 'spark') return parseSpark(ocr, rows, opts);
+  if (layout === 'sgkb') return parseSgkb(ocr, rows, opts);
   return parseCard(ocr, rows, opts);
 }
 
@@ -152,7 +154,8 @@ export function parseScreenshot(ocr, opts = {}) {
 // booking date, e.g. "27.11.2026 • Inland Zahlung E-Banking / Re…".
 const SGKB_DATE_LINE = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\b\s*(?:[•·*»«¢e°o.,-]\s+)?(.*)$/;
 
-export function detectLayout(rows) {
+export function detectLayout(rows, width = 0) {
+  if (width && sparkDateRows(rows, width).length >= 2 && rows.some(r => SPARK_AMOUNT.test(joinText(r.words)))) return 'spark';
   const dateLines = rows.filter(r => SGKB_DATE_LINE.test(joinText(r.words))).length;
   return dateLines >= 2 ? 'sgkb' : 'card';
 }
@@ -331,6 +334,101 @@ function parseSgkb({ width, height }, rows, { profile = DEFAULT_PROFILE, currenc
       warnings: t.warnings,
     }));
   return { transactions, layout: 'sgkb', source: 'SGKB', rows: rows.map(r => joinText(r.words)) };
+}
+
+// --- Sparkasse app ("Transaction search") ------------------------------------
+//
+//   (icon)  26.11.2026
+//           Sophia Muster                 ← payee (may wrap onto 2 lines)
+//           payday                        ← purpose, often cut off with "…"
+//                                 −890,00 €   (money in: no sign, in a green pill)
+//
+// Amounts are EUR, German format. Stored like the existing SPARK rows: the EUR value as is,
+// money out positive, money in negative. Text = payee + purpose (truncated tail dropped).
+
+const SPARK_AMOUNT = /^([+\-−–]?)\s*(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})\s*€$/;
+// DD.MM.YYYY; OCR sometimes drops the first dot ("2711.2026").
+const DATE_ONLY = /^(\d{2})\.?(\d{2})\.(\d{4})$/;
+
+// Left edge of the text column: just left of where the card dates start. Words further
+// left are the round icon (OCR noise like "/7", "©.", "S").
+function sparkTextX(rows, width) {
+  const xs = rows.flatMap(r => r.words.filter(w => DATE_ONLY.test(w.text)).map(w => w.x0)).sort((a, b) => a - b);
+  const median = xs.length ? xs[Math.floor(xs.length / 2)] : 0.16 * width;
+  return median - 0.025 * width;
+}
+
+function sparkWords(row, textX) {
+  return row.words.filter(w => w.x0 >= textX);
+}
+
+// Rows that are just a date (in the text column) — the first line of every card.
+function sparkDateRows(rows, width) {
+  const textX = sparkTextX(rows, width);
+  return rows.filter(r => {
+    const ws = sparkWords(r, textX);
+    return ws.length === 1 && DATE_ONLY.test(ws[0].text);
+  });
+}
+
+function parseSpark({ width, height }, rows, { profile = DEFAULT_PROFILE } = {}) {
+  const txs = [];
+  let current = null;
+  const textX = sparkTextX(rows, width);
+  for (const row of rows) {
+    const ws = sparkWords(row, textX);
+    if (!ws.length) continue;
+    const text = joinText(ws);
+    if (ws.length === 1 && DATE_ONLY.test(ws[0].text)) {
+      // The previous card ended without a readable amount (OCR missed it): keep it, to be filled in.
+      if (current?.lines.length) {
+        current.amount = '';
+        current.warnings.push('Amount not read — please enter it (− in the app = money out)');
+        txs.push(current);
+      }
+      const [, d, m, y] = ws[0].text.match(DATE_ONLY);
+      const dt = new Date(Number(y), Number(m) - 1, Number(d));
+      current = dt.getDate() === Number(d) ? { date: isoDate(dt), lines: [], warnings: [] } : null;
+      continue;
+    }
+    if (!current) continue;
+    const am = text.match(SPARK_AMOUNT);
+    if (am) {
+      const value = `${Number(am[2].replace(/\./g, ''))}.${am[3]}`;
+      // "−" = money out → positive; no sign (green pill) = money in → negative.
+      current.amount = am[1] ? value : `-${value}`;
+      if (row.y1 >= profile.bottomEdge * height) current.warnings.push('Row touches bottom edge — may be truncated');
+      txs.push(current);
+      current = null;
+      continue;
+    }
+    const line = cleanMerchant(text);
+    if (line && !NOISE_RE.test(line)) current.lines.push(line);
+  }
+  const transactions = txs.map(t => ({
+    date: t.date,
+    merchant: sparkText(t.lines),
+    amount: t.amount,
+    currency: 'EUR',
+    original_amount: '',
+    original_currency: '',
+    details: '',
+    status: 'posted',
+    warnings: t.warnings,
+  }));
+  return { transactions, layout: 'spark', source: 'SPARK', rows: rows.map(r => joinText(r.words)) };
+}
+
+// Payee + purpose; the purpose's cut-off tail ("08.11…", "UH…") and a dangling "DATUM"
+// label are dropped.
+function sparkText(lines) {
+  const out = lines.slice();
+  if (out.length > 1) {
+    const last = out.pop();
+    const purpose = /(?:\.{3}|…)$/.test(last) ? last.replace(/\s*\S*(?:\.{3}|…)$/, '').replace(/\s*\bDATUM$/, '').trim() : last;
+    if (purpose) out.push(purpose);
+  }
+  return out.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 // The Text a parsed transaction gets in the import dialog / payments.csv: all recognised
