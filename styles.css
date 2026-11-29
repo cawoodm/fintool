@@ -569,3 +569,7 @@ table.data tr.row-sub td.col-subCategory, table.data tr.row-sub td.col-expenses 
   border: 1px solid var(--border); border-radius: 6px; background: var(--bg); padding: 8px; box-sizing: border-box; }
 .cc-csv-icon { font-weight: 700; font-size: 13px; color: var(--panel); background: #16a34a; border-radius: 4px; padding: 6px 10px; }
 .cc-csv-name { font-size: 11px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+
+#btn-recategorize { margin-left: auto; }
+.cc-review-tools { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.cc-grid input[readonly] { background: transparent; border-color: transparent; padding-left: 0; color: var(--text); }

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.22.0)
+
+- Payments tab: **Recategorize** button opens the import dialog with exactly the payments the table currently shows (all filters applied). Change Category/SubCategory one by one, with "Set all categories to", or with **Apply mappings** (rules from mappings.csv); rows can be removed from the list to leave them unchanged
+- Saving rewrites only the Category/SubCategory of the changed payments in payments.csv (every other byte is kept; identical rows are handled one by one; payments changed elsewhere meanwhile are reported, not touched) and recomputes categories.csv for the affected months
+
 # 29.11.2026 (v0.21.2)
 
 - Import: category names that differ only in case or a plural "s" (e.g. Extras / extra / Extra) count as one category. The drop-downs show only the existing spelling used most, and anything typed, set via Set all or coming from mappings.csv is saved with that spelling — so a duplicate like "Extras" can't be re-created

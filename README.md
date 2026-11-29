@@ -79,6 +79,10 @@ Rows are appended to the raw file text, so existing bytes (BOM, CRLF, quoting) a
 
 Only the saved CSV rows go to GitHub — never the image or OCR text. The Tesseract worker and WASM core are self-hosted (`vendor/tesseract/`, copied from `node_modules` at build); only the English language data (~10 MB, data not code) is fetched from jsDelivr on first use.
 
+### Recategorize
+
+The **Recategorize** button on the Payments tab opens the import dialog with exactly the payments the table currently shows (search, Source, column and header filters all apply). Only Category and SubCategory can be changed — one by one, with *Set all categories to*, or with **Apply mappings** (rules from `mappings.csv`). Saving rewrites just those two fields of the changed rows in `payments.csv` on GitHub (everything else stays byte-for-byte) and recomputes `categories.csv` for the affected months.
+
 ### Auto-sync
 
 While the app is open (and the tab visible) it checks the configured GitHub folder once a minute and pulls in any CSV that changed there — e.g. a payments.csv updated from another device. Filters and the chat are kept; a short notice says what was pulled. Steady state costs one GitHub API request per minute; a rejected token pauses syncing until it is replaced.

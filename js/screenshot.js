@@ -14,6 +14,7 @@ import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, payment
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
 import { parseMappings, matchCategory } from './mappings.js';
+import { applyRecategorization } from './recategorize.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -67,6 +68,7 @@ const state = {
   period: null, // last applied Period (to revert a cancelled change)
   setAllValue: '', // last value chosen in "Set all categories to"
   showSetup: false, // setup section reopened while screenshots exist
+  mode: 'import',   // 'import' (screenshots/statements) | 'recat' (recategorize existing payments)
 };
 
 let modal;
@@ -200,6 +202,7 @@ function changeCaptureDate(im, value) {
 // (the setup can be reopened with "Screenshots & settings").
 function renderLayout() {
   if (!$.setup) return;
+  if (state.mode === 'recat') { $.setup.hidden = true; $.compact.hidden = true; return; }
   const n = state.images.length;
   const collapsed = n > 0 && !state.showSetup;
   $.setup.hidden = collapsed;
@@ -398,7 +401,23 @@ function fmtAmount(a) {
   return Number.isFinite(n) ? `${BILLED_CURRENCY} ${n.toFixed(2)}` : String(a ?? '');
 }
 
+// Recategorize mode: has this row's category/subcategory been changed?
+const isChanged = r => r.payment && (canonicalCategory(r.category) !== r.origCategory || (r.subcategory || '') !== r.origSub);
+
 function flagsFor() {
+  if (state.mode === 'recat') {
+    return state.rows.map(r => {
+      const f = [];
+      if (isChanged(r)) {
+        const from = [r.origCategory || '—', r.origSub].filter(Boolean).join(' / ');
+        const to = [canonicalCategory(r.category) || '—', r.subcategory].filter(Boolean).join(' / ');
+        f.push({ kind: 'warn', text: `Changed: ${from} → ${to}` });
+      }
+      if (r.mapped && r.category) f.push({ kind: 'info', text: `Category from mapping "${r.mapped}"` });
+      if (r.payment?.source) f.push({ kind: 'info', text: `Source: ${r.payment.source}` });
+      return f;
+    });
+  }
   const period = $.period.value;
   const dups = findDuplicates(state.rows, state.existingIndex);
   return state.rows.map((r, i) => {
@@ -525,8 +544,9 @@ function renderRows() {
       flagEls.forEach((b, i) => renderFlags(b, all[i]));
       updateSummary();
     };
+    const ro = state.mode === 'recat'; // only Category/SubCategory are editable there
     const input = (k, label, props = {}) => el('label', { class: `cc-field cc-${k}` }, label,
-      el('input', { value: r[k] ?? '', autocomplete: 'off', ...props,
+      el('input', { value: r[k] ?? '', autocomplete: 'off', readOnly: ro, ...props,
         oninput: e => { r[k] = e.target.value; refreshFlags(); } }));
     // Category and SubCategory are optional: picked from what payments.csv already uses
     // (SubCategory list follows the Category), or typed via "Other…".
@@ -551,7 +571,7 @@ function renderRows() {
       el('div', { class: 'cc-row-head' },
         el('span', { class: 'cc-num', textContent: `#${idx + 1}` }),
         flagBox,
-        el('button', { type: 'button', class: 'cc-del', title: 'Delete transaction', 'aria-label': `Delete transaction ${idx + 1}`,
+        el('button', { type: 'button', class: 'cc-del', title: ro ? 'Leave this payment as it is (remove it from this list)' : 'Delete transaction', 'aria-label': ro ? `Remove payment ${idx + 1} from this list` : `Delete transaction ${idx + 1}`,
           onclick: () => { state.rows.splice(idx, 1); renderRows(); } }, svg(TRASH))),
       el('div', { class: 'cc-grid' },
         input('date', 'Date', { type: 'date' }),
@@ -576,6 +596,14 @@ function addManualRow() {
 }
 
 function updateSummary() {
+  if (state.mode === 'recat') {
+    const changed = state.rows.filter(isChanged).length;
+    const loc = ghLoc();
+    $.summary.textContent = `${state.rows.length} payment${state.rows.length === 1 ? '' : 's'} · ${changed} changed`
+      + (loc ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' (saved in this browser only — no GitHub folder configured)');
+    $.save.disabled = state.busy || !changed;
+    return;
+  }
   const total = state.rows.reduce((s, r) => s + (Number.isNaN(toMinor(r.amount)) ? 0 : toMinor(r.amount)), 0);
   const invalid = state.rows.filter(r => validateRow(r, { period: $.period.value }).length).length;
   const loc = ghLoc();
@@ -586,6 +614,7 @@ function updateSummary() {
 }
 
 async function save() {
+  if (state.mode === 'recat') return saveRecategorization();
   const loc = ghLoc();
   const pat = getItem('github_pat');
   const source = $.source.value.trim();
@@ -649,6 +678,127 @@ async function save() {
   }
 }
 
+// --- recategorize existing payments --------------------------------------------
+
+// Fill categories from mappings.csv for every row whose Text matches a rule (overwrites).
+function applyMappingsToAll() {
+  const mappings = loadMappings();
+  if (!mappings.length) { setStatus('No mappings.csv rules loaded (add mappings.csv to the data folder).', 'err'); return; }
+  let n = 0;
+  for (const r of state.rows) {
+    const m = matchCategory(r.text, mappings);
+    if (!m) continue;
+    r.category = canonicalCategory(m.category);
+    r.subcategory = m.subcategory;
+    r.mapped = m.match;
+    n++;
+  }
+  setStatus(`${n} of ${state.rows.length} payments matched a mapping rule.`);
+  renderRows();
+}
+
+async function saveRecategorization() {
+  const changes = state.rows.filter(isChanged).map(r => ({ payment: r.payment, category: canonicalCategory(r.category), subcategory: (r.subcategory || '').trim() }));
+  if (!changes.length) return;
+  const loc = ghLoc();
+  const where = loc ? `${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}` : 'payments.csv in this browser';
+  if (!confirm(`Change the category of ${changes.length} payment${changes.length === 1 ? '' : 's'} in ${where}?`)) return;
+  state.busy = true;
+  updateSummary();
+  let result;
+  const transform = text => { result = applyRecategorization(text, changes); return result.text; };
+  try {
+    let paymentsText;
+    let commitUrl = null;
+    let catNote = '';
+    if (loc) {
+      const pat = getItem('github_pat');
+      setStatus('Saving to GitHub…');
+      await checkWritableRepo(loc, pat);
+      const res = await updateRepoCsv(loc, pat, 'payments.csv', transform,
+        { message: `Recategorize ${changes.length} payment${changes.length === 1 ? '' : 's'}` });
+      paymentsText = res.text;
+      commitUrl = res.commitUrl;
+      if (result.months.length) {
+        try {
+          setStatus('Updating categories.csv…');
+          const all = parsePayments(paymentsText);
+          const cat = await updateRepoCsv(loc, pat, 'categories.csv',
+            t => recomputeCategories(t, all, result.months, netIncomeByMonth(getItem('income.csv'))).text,
+            { message: `Recompute categories for ${result.months.join(', ')} after recategorizing` });
+          setItem('categories.csv', cat.text);
+          catNote = cat.changed ? ` categories.csv recomputed for ${result.months.join(', ')}.` : '';
+        } catch (e) {
+          catNote = ` ⚠ categories.csv was not updated: ${e.message.split('\n')[0]}`;
+        }
+      }
+    } else {
+      paymentsText = transform(getItem('payments.csv') || '');
+      try {
+        const cat = getItem('categories.csv');
+        if (cat && result.months.length) setItem('categories.csv', recomputeCategories(cat, parsePayments(paymentsText), result.months, netIncomeByMonth(getItem('income.csv'))).text);
+      } catch { /* categories.csv format not supported locally — leave it */ }
+    }
+    setItem('payments.csv', paymentsText);
+    const missing = result.missing.length ? ` ⚠ ${result.missing.length} payment${result.missing.length === 1 ? ' was' : 's were'} not found in the latest payments.csv (changed elsewhere?) and left as is.` : '';
+    $.status.className = `cc-status ${missing ? 'err' : 'ok'}`;
+    $.status.replaceChildren(...[`✓ Recategorized ${result.applied} payment${result.applied === 1 ? '' : 's'}.${catNote}${missing} `,
+      commitUrl ? el('a', { href: commitUrl, target: '_blank', rel: 'noopener', textContent: 'View commit' }) : null,
+      ' Reloading…'].filter(Boolean));
+    state.rows = [];
+    setTimeout(() => location.reload(), missing || catNote.includes('⚠') ? 6000 : 1500);
+  } catch (e) {
+    setStatus(`${e.message} Your changes are kept — fix and retry.`, 'err');
+  } finally {
+    state.busy = false;
+    updateSummary();
+  }
+}
+
+// Switch the dialog between importing and recategorizing (same rows/fields UI).
+function setMode(mode) {
+  state.mode = mode;
+  const recat = mode === 'recat';
+  $.title.textContent = recat ? `Recategorize ${state.rows.length} payment${state.rows.length === 1 ? '' : 's'}` : 'Import transactions';
+  $.save.textContent = recat ? 'Save changes' : 'Save to GitHub';
+  $.addRow.hidden = recat;
+  $.applyMappings.hidden = !recat;
+  $.reviewTitle.textContent = recat ? 'Payments' : 'Transactions';
+  renderLayout();
+}
+
+// Open the dialog with existing payments (as loaded by parsers.loadPayments — e.g. the
+// rows currently visible in the Payments table) to change their categories.
+export async function openRecategorize(payments) {
+  if (!modal) build();
+  if (state.mode === 'import' && state.rows.length &&
+      !confirm(`Discard the ${state.rows.length} unsaved imported transaction${state.rows.length === 1 ? '' : 's'} and recategorize instead?`)) return;
+  if (payments.length > 500 && !confirm(`Recategorize ${payments.length} payments? Narrow the table with filters to work on fewer at a time.`)) return;
+  if (state.busy) cancelOcr();
+  for (const im of state.images) if (im.url) URL.revokeObjectURL(im.url);
+  state.images = [];
+  state.rows = payments.map(p => {
+    const cat = p.category === 'Unclassified' ? '' : (p.category || '');
+    return {
+      payment: p,
+      date: p.date, text: p.text, amount: Number(p.amount).toFixed(2), notes: p.notes || '',
+      category: cat, subcategory: p.subCategory || '',
+      origCategory: canonicalCategory(cat), origSub: p.subCategory || '',
+      warnings: [],
+    };
+  });
+  setMode('recat');
+  $.raw.replaceChildren();
+  $.warn.hidden = true;
+  setStatus('Change Category / SubCategory — only changed payments are saved. "Apply mappings" fills them from mappings.csv.');
+  modal.removeAttribute('hidden');
+  renderRows();
+  // Fresh category lists (and mappings) from GitHub, then redraw with them.
+  await loadGithubExisting();
+  for (const r of state.rows) r.origCategory = canonicalCategory(r.payment.category === 'Unclassified' ? '' : r.payment.category);
+  renderRows();
+}
+
 // --- modal -------------------------------------------------------------------
 
 function build() {
@@ -684,19 +834,23 @@ function build() {
   el('div', { class: 'zone-hint', textContent: 'Tap to choose or drop PNG/JPEG screenshots or a Cembra (Certo!) statement .csv — they are read straight away' }),
   fileInput);
 
+  $.reviewTitle = el('h3', { textContent: 'Transactions' });
+  $.applyMappings = el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Apply mappings', hidden: true,
+    title: 'Set Category/SubCategory from mappings.csv for every payment whose Text matches a rule', onclick: applyMappingsToAll });
+  $.addRow = el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '+ Add transaction', onclick: addManualRow });
   $.review.append(
     el('div', { class: 'cc-review-head' },
-      el('h3', { textContent: 'Transactions' }),
-      $.setAll),
+      $.reviewTitle,
+      el('div', { class: 'cc-review-tools' }, $.applyMappings, $.setAll)),
     $.rows,
-    el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '+ Add transaction', onclick: addManualRow }),
+    $.addRow,
   );
 
   // ✕ just hides the dialog (work in progress is kept); Cancel discards it.
   const close = () => modal.setAttribute('hidden', '');
   const cancelImport = () => {
-    const n = state.rows.length;
-    if (n && !confirm(`Discard ${n} unsaved transaction${n === 1 ? '' : 's'} and close?`)) return;
+    const n = state.mode === 'recat' ? state.rows.filter(isChanged).length : state.rows.length;
+    if (n && !confirm(state.mode === 'recat' ? `Discard ${n} unsaved category change${n === 1 ? '' : 's'} and close?` : `Discard ${n} unsaved transaction${n === 1 ? '' : 's'} and close?`)) return;
     if (state.busy) cancelOcr();
     for (const im of state.images) if (im.url) URL.revokeObjectURL(im.url);
     state.images = [];
@@ -732,7 +886,7 @@ function build() {
     el('div', { class: 'import-backdrop', onclick: close }),
     el('div', { class: 'import-dialog cc-dialog' },
       el('div', { class: 'import-header cc-head' },
-        el('h2', { id: 'cc-title', textContent: 'Import transactions' }),
+        $.title = el('h2', { id: 'cc-title', textContent: 'Import transactions' }),
         el('button', { class: 'import-close cc-x', title: 'Close', 'aria-label': 'Close', textContent: '✕', onclick: close })),
       el('div', { class: 'cc-body' },
       $.compact,
@@ -757,6 +911,13 @@ function build() {
 
 function open() {
   if (!modal) build();
+  if (state.mode === 'recat') {
+    if (state.rows.some(isChanged) && !confirm('Discard the unsaved category changes and import instead?')) return;
+    state.rows = [];
+    setMode('import');
+    setStatus('');
+    renderRows();
+  }
   modal.removeAttribute('hidden');
   if (!ghLoc()) setStatus('No GitHub folder configured (Import → GitHub) — needed to save.', 'err');
   updateSummary();

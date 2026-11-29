@@ -3,7 +3,7 @@ import { renderTable } from './tables.js';
 import { lineBankBalance, barIncomeVsExpenses, pieExpensesByCategory, stackedBarCategoriesByMonth, lineIncomeExpensesBalance, PALETTE, setChartColors } from './charts.js';
 import { initChat, noteContextChange, recomputeCostPreview } from './chat.js';
 import { initImporter, loadDemoData, importFromGithub } from './importer.js';
-import { initScreenshotImporter } from './screenshot.js';
+import { initScreenshotImporter, openRecategorize } from './screenshot.js';
 import { startAutoSync } from './sync.js';
 import { openIncomeDialog } from './income.js';
 import changelogText from '../CHANGELOG.md?raw';
@@ -853,6 +853,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireShareButton();
   wireRefreshButton();
   initScreenshotImporter();
+  // Recategorize exactly what the Payments table currently shows (all filters applied).
+  document.getElementById('btn-recategorize')?.addEventListener('click', () => {
+    const visible = state.tables.payments?.getVisible() || [];
+    if (!visible.length) { alert('No payments shown — adjust the filters first.'); return; }
+    openRecategorize(visible);
+  });
   document.getElementById('btn-add-income')?.addEventListener('click', () =>
     openIncomeDialog({ income: state.income, categories: state.categories }));
   await main(open);
