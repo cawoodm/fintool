@@ -62,6 +62,7 @@ const state = {
   reviewedCount: null, // number of payments rows when duplicates were computed (GitHub only)
   categories: new Map(), // canonical category → Set(subcategories)
   canonical: new Map(),  // categoryKey → canonical spelling (Extras → Extra)
+  subCanonical: new Map(), // category → Map(categoryKey(sub) → spelling) (Gift → Gifts)
   worker: null,
   busy: false,
   run: 0,
@@ -105,16 +106,30 @@ function useExisting(rows, reviewedCount) {
     if (!cur || n > counts.get(cur)) canonical.set(k, c);
   }
   state.canonical = canonical;
-  const cats = new Map();
+  // Same for subcategories, per category: Gift / Gifts under Extra → the spelling used most.
+  const subCounts = new Map(); // category → Map(spelling → count)
   for (const p of rows) {
     const c = (p.Category || '').trim();
     if (!c) continue;
     const name = canonical.get(categoryKey(c));
-    if (!cats.has(name)) cats.set(name, new Set());
-    const s = (p.SubCategory || '').trim();
-    if (s) cats.get(name).add(s);
+    if (!subCounts.has(name)) subCounts.set(name, new Map());
+    const sub = (p.SubCategory || '').trim();
+    if (sub) subCounts.get(name).set(sub, (subCounts.get(name).get(sub) || 0) + 1);
+  }
+  const cats = new Map();
+  const subCanonical = new Map(); // category → Map(categoryKey(sub) → spelling)
+  for (const [name, counts] of subCounts) {
+    const best = new Map();
+    for (const [sub, n] of counts) {
+      const k = categoryKey(sub);
+      const cur = best.get(k);
+      if (!cur || n > counts.get(cur)) best.set(k, sub);
+    }
+    subCanonical.set(name, best);
+    cats.set(name, new Set(best.values()));
   }
   state.categories = cats;
+  state.subCanonical = subCanonical;
   const sources = new Set(rows.map(p => (p.Source || '').trim()).filter(Boolean));
   sources.add('CC');
   $.sourceList.replaceChildren(...[...sources].sort().map(s => el('option', { value: s })));
@@ -260,7 +275,7 @@ function applyMapping(row, mappings) {
   if (row.category) return row;
   const m = matchCategory(row.text, mappings);
   if (!m) return row;
-  return { ...row, category: canonicalCategory(m.category), subcategory: m.subcategory, mapped: m.match };
+  return { ...row, category: canonicalCategory(m.category), subcategory: canonicalSub(m.category, m.subcategory), mapped: m.match };
 }
 
 // Replace an image's rows in place (keeps their position among the other rows).
@@ -402,7 +417,7 @@ function fmtAmount(a) {
 }
 
 // Recategorize mode: has this row's category/subcategory been changed?
-const isChanged = r => r.payment && (canonicalCategory(r.category) !== r.origCategory || (r.subcategory || '') !== r.origSub);
+const isChanged = r => r.payment && (canonicalCategory(r.category) !== r.origCategory || canonicalSub(r.category, r.subcategory) !== r.origSub);
 
 function flagsFor() {
   if (state.mode === 'recat') {
@@ -458,6 +473,35 @@ function canonicalCategory(name) {
   return state.canonical?.get(categoryKey(t)) || t;
 }
 
+// The existing spelling of a subcategory within its category (e.g. Extra: "gift" → "Gifts").
+function canonicalSub(category, name) {
+  const t = String(name ?? '').trim();
+  if (!t) return '';
+  return state.subCanonical?.get(canonicalCategory(category))?.get(categoryKey(t)) || t;
+}
+
+// A category / subcategory typed via "Other…" becomes available in every drop-down at once.
+// Returns true when something new was added (the caller then redraws the rows).
+function registerValues(category, sub) {
+  const c = canonicalCategory(category);
+  if (!c) return false;
+  let added = false;
+  if (!state.categories.has(c)) {
+    state.categories.set(c, new Set());
+    state.canonical.set(categoryKey(c), c);
+    state.subCanonical.set(c, new Map());
+    added = true;
+  }
+  const s = canonicalSub(c, sub);
+  if (s && !state.categories.get(c).has(s)) {
+    state.categories.get(c).add(s);
+    if (!state.subCanonical.has(c)) state.subCanonical.set(c, new Map());
+    state.subCanonical.get(c).set(categoryKey(s), s);
+    added = true;
+  }
+  return added;
+}
+
 function categoryNames(extra) {
   extra = canonicalCategory(extra);
   const cats = [...state.categories.keys()].sort((a, b) => a.localeCompare(b));
@@ -467,6 +511,8 @@ function categoryNames(extra) {
 
 // Subcategories already used with `category` in payments.csv (plus `extra`).
 function subcategoryNames(category, extra) {
+  category = canonicalCategory(category);
+  extra = canonicalSub(category, extra);
   const subs = [...(state.categories.get(category) || [])].sort((a, b) => a.localeCompare(b));
   if (extra && !subs.includes(extra)) subs.unshift(extra);
   return subs;
@@ -520,6 +566,7 @@ function combo({ names, value = '', disabled = false, label, onInput = () => {},
 // Set every transaction's category; keep a subcategory only if it belongs to it.
 function setAllCategories(category) {
   category = canonicalCategory(category);
+  registerValues(category);
   for (const r of state.rows) {
     r.category = category;
     r.mapped = null; // chosen by the user now
@@ -551,8 +598,12 @@ function renderRows() {
     // Category and SubCategory are optional: picked from what payments.csv already uses
     // (SubCategory list follows the Category), or typed via "Other…".
     const subCombo = combo({
-      names: subcategoryNames(r.category, r.subcategory), value: r.subcategory, disabled: !r.category, label: 'SubCategory',
+      names: subcategoryNames(r.category, r.subcategory), value: canonicalSub(r.category, r.subcategory), disabled: !r.category, label: 'SubCategory',
       onInput: v => { r.subcategory = v; refreshFlags(); },
+      onCommit: v => {
+        r.subcategory = canonicalSub(r.category, v);
+        if (registerValues(r.category, r.subcategory)) renderRows(); // new → offer it everywhere
+      },
     });
     const sub = el('label', { class: 'cc-field cc-subcategory' }, 'SubCategory', subCombo.root);
     const catCombo = combo({
@@ -560,6 +611,7 @@ function renderRows() {
       onInput: v => { r.category = v; r.mapped = null; refreshFlags(); },
       onCommit: v => {
         r.category = canonicalCategory(v);
+        if (registerValues(r.category)) { r.subcategory = ''; renderRows(); return; } // new → offer it everywhere
         if (!subcategoryNames(v).includes(r.subcategory)) r.subcategory = '';
         subCombo.set(subcategoryNames(v, r.subcategory), r.subcategory);
         subCombo.setDisabled(!v);
@@ -636,7 +688,7 @@ async function save() {
   setStatus('Saving to GitHub…');
   try {
     await checkWritableRepo(loc, pat);
-    const records = state.rows.map(r => toPaymentRecord({ ...r, category: canonicalCategory(r.category) }, r.source || source));
+    const records = state.rows.map(r => toPaymentRecord({ ...r, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }, r.source || source));
     const res = await appendPayments(loc, pat, records, {
       rows: state.rows,
       reviewedCount: state.reviewedCount,
@@ -689,7 +741,7 @@ function applyMappingsToAll() {
     const m = matchCategory(r.text, mappings);
     if (!m) continue;
     r.category = canonicalCategory(m.category);
-    r.subcategory = m.subcategory;
+    r.subcategory = canonicalSub(m.category, m.subcategory);
     r.mapped = m.match;
     n++;
   }
@@ -698,7 +750,7 @@ function applyMappingsToAll() {
 }
 
 async function saveRecategorization() {
-  const changes = state.rows.filter(isChanged).map(r => ({ payment: r.payment, category: canonicalCategory(r.category), subcategory: (r.subcategory || '').trim() }));
+  const changes = state.rows.filter(isChanged).map(r => ({ payment: r.payment, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }));
   if (!changes.length) return;
   const loc = ghLoc();
   const where = loc ? `${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}` : 'payments.csv in this browser';

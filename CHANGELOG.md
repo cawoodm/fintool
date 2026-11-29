@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.22.1)
+
+- Import / Recategorize: a new category or subcategory typed via "Other…" is immediately offered in every drop-down of the dialog (all rows and "Set all categories to")
+- Subcategories get one spelling per category, like categories: case / plural variants (e.g. Gift / Gifts under Extra) are shown and saved as the spelling used most
+- Data: merged subcategory spellings in payments.csv — Extra: Gift → Gifts, App → Apps; Vehicles: Fine → Fines; Other: Fines → Fine (23 rows)
+
 # 29.11.2026 (v0.22.0)
 
 - Payments tab: **Recategorize** button opens the import dialog with exactly the payments the table currently shows (all filters applied). Change Category/SubCategory one by one, with "Set all categories to", or with **Apply mappings** (rules from mappings.csv); rows can be removed from the list to leave them unchanged
