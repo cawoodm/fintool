@@ -322,7 +322,7 @@ td.pos { color: var(--pos); }
 /* Header / scrolling body / footer. dvh = the *visible* viewport on iOS Safari
    (vh includes the area behind the address bar, which pushed buttons off-screen). */
 .cc-dialog {
-  width: 860px; padding: 0; box-sizing: border-box;
+  width: min(1200px, calc(100vw - 32px)); max-width: none; padding: 0; box-sizing: border-box;
   display: flex; flex-direction: column; overflow: hidden;
   max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
 }
@@ -379,16 +379,39 @@ td.pos { color: var(--pos); }
 .cc-flag.dup { background: #fef3c7; color: #92400e; }
 .cc-flag.warn { background: #e0e7ff; color: #3730a3; }
 .cc-flag.info { background: #dcfce7; color: #166534; }
-.cc-grid { display: grid; grid-template-columns: 140px minmax(0, 2fr) 90px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+/* Transaction fields wrap by the width the list actually has (container query), not the
+   screen: one line when wide, two lines on tablets, four on phones. */
+.cc-rows { container-type: inline-size; }
+.cc-grid {
+  display: grid; gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "date amount" "text text" "category subcategory" "notes notes";
+}
+.cc-grid > .cc-date { grid-area: date; }
+.cc-grid > .cc-text { grid-area: text; }
+.cc-grid > .cc-amount { grid-area: amount; }
+.cc-grid > .cc-category { grid-area: category; }
+.cc-grid > .cc-subcategory { grid-area: subcategory; }
+.cc-grid > .cc-notes { grid-area: notes; }
+@container (min-width: 620px) {
+  .cc-grid {
+    grid-template-columns: 150px minmax(0, 2fr) 110px minmax(0, 1fr);
+    grid-template-areas: "date text text amount" "category subcategory notes notes";
+  }
+}
+@container (min-width: 1000px) {
+  .cc-grid {
+    grid-template-columns: 150px minmax(0, 2.4fr) 110px minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr);
+    grid-template-areas: "date text amount category subcategory notes";
+  }
+}
 .cc-num { font-size: 12px; font-weight: 600; color: var(--muted); }
 .cc-del { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer; }
 .cc-del:hover, .cc-del:focus-visible { color: var(--neg); border-color: var(--neg); outline: none; }
 .cc-small { padding: 6px 10px; font-size: 12px; }
 .cc-summary { font-size: 12px; color: var(--muted); flex: 1 1 240px; overflow-wrap: anywhere; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-@media (max-width: 860px) {
-  .cc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cc-text, .cc-notes { grid-column: 1 / -1; }
+@media (max-width: 600px) {
   /* Phones: full-screen sheet sized to the visible viewport. */
   #cc-modal { align-items: stretch; }
   .cc-dialog { width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; border-radius: 0; }

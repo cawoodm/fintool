@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.21.1)
+
+- Import dialog uses the full width up to 1200px, and each transaction's fields wrap by the space available: one line when wide (Date · Text · Amount · Category · SubCategory · Notes), two lines on tablets in portrait, four on phones — no more squeezed fields and overlapping labels on iPad. Full-screen sheet now only on phones
+
 # 29.11.2026 (v0.21.0)
 
 - Automatic categories on import: screenshots and Cembra statements get Category/SubCategory from `mappings.csv` in the data folder (`match,category,subcategory`; PowerShell-style wildcards such as `coop*` or `*sbb*`, case-insensitive, first match wins). Each row shows the rule that matched and can still be changed
