@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { syncOnce } from '../js/sync.js';
 import { getItem, setItem } from '../js/storage.js';
-import { addToOutbox, clearOutbox, pendingCount } from '../js/outbox.js';
+import { addToOutbox, clearOutbox, pendingCount, recomputeLocalCategories } from '../js/outbox.js';
 
 const HEAD = {
   income: 'Month,Pensum,Wage,Net Income,Bank Balance,Expenses,Profit/loss,Balance Diff',
@@ -94,6 +94,45 @@ describe('syncOnce', () => {
     expect(local).toContain('Local only');
     expect(local.indexOf('New row')).toBeLessThan(local.indexOf('Local only'));
     expect(pendingCount()).toBe(1);
+    clearOutbox();
+  });
+});
+
+describe('syncOnce repairs a replaced local copy', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setItem('github_url', 'https://github.com/o/r/tree/main/fintool/data');
+    setItem('github_pat', 'tok');
+    for (const [k, v] of Object.entries(files)) setItem(k, v);
+  });
+
+  it('re-downloads payments.csv when the local copy was replaced (e.g. demo data), though GitHub is unchanged', async () => {
+    const remote = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { sha: k + '1', text: v }]));
+    const gh = fakeGithub(remote); vi.stubGlobal('fetch', gh.fetchMock);
+    await syncOnce();
+    setItem('payments.csv', HEAD.payments + '\r\nCC,01.01.2026,Demo row,1,Food,,,,\r\n'); // replaced locally
+    const n = gh.calls.length;
+    const r = await syncOnce();
+    expect(r.changed).toEqual(['payments']);
+    expect(getItem('payments.csv').replace(/^\uFEFF/, '')).toBe(files['payments.csv'].replace(/^\uFEFF/, ''));
+    expect(gh.calls.length - n).toBe(2); // listing + payments.csv only
+    // …and then it's quiet again
+    const m = gh.calls.length;
+    expect((await syncOnce()).changed).toEqual([]);
+    expect(gh.calls.length - m).toBe(1);
+  });
+
+  it('a local-only save (outbox) does not cause churn', async () => {
+    const remote = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { sha: k + '1', text: v }]));
+    vi.stubGlobal('fetch', fakeGithub(remote).fetchMock);
+    await syncOnce();
+    const op = { kind: 'append', records: [{ Source: 'CC', Date: '03.01.2026', Text: 'Local only', Amount: '7', Category: 'Food', SubCategory: '', Notes: '', Balance: '', Actual: '' }], months: ['2026-01'] };
+    addToOutbox(op);
+    setItem('payments.csv', getItem('payments.csv') + 'CC,03.01.2026,Local only,7,Food,,,,\r\n');
+    recomputeLocalCategories(getItem('payments.csv'), ['2026-01']); // as the app does on a local save
+    expect((await syncOnce()).changed).toEqual([]); // re-checked, same result
+    expect(getItem('payments.csv')).toContain('Local only');
+    expect((await syncOnce()).changed).toEqual([]);
     clearOutbox();
   });
 });

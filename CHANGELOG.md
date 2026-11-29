@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.30.1)
+
+- Fix: auto-sync now notices when the data in this browser is no longer GitHub's (e.g. after "Demo data" or dragging in an older CSV) and pulls GitHub's files again within a minute — previously it only reacted to changes on GitHub, so a replaced local copy (e.g. missing all SPARK payments) stayed until a manual refresh
+
 # 29.11.2026 (v0.30.0)
 
 - Income, Categories and Payments tables no longer have their own scroll bar: they scroll with the page, and the column headers (with the filters) stay visible just below the top bar

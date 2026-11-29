@@ -28,8 +28,20 @@ function saveSeen(url, files) {
   try { setItem(SEEN_KEY, JSON.stringify({ url, files })); } catch { /* storage full/blocked */ }
 }
 
+// Small, fast string hash (FNV-1a) — to notice that a stored CSV was replaced locally.
+export function textHash(t) {
+  let h = 0x811c9dc5;
+  const s = stripBom(t);
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36) + ':' + s.length;
+}
+
 // One sync pass. Returns { changed: ['payments', …], skipped?: reason }. Throws on
 // network/GitHub errors (the caller decides how loudly to report them).
+//
+// A file is downloaded when its SHA on GitHub changed — or when the copy in this browser
+// is no longer what the last sync left there (Demo data, a dragged-in file, …): the local
+// copy must always be GitHub's version (+ the unpushed outbox for payments.csv).
 export async function syncOnce() {
   const url = getItem('github_url');
   if (!url) return { changed: [], skipped: 'no GitHub folder configured' };
@@ -37,35 +49,37 @@ export async function syncOnce() {
   const loc = parseGithubUrl(url);
   const remote = await listDataFolder(loc, pat);
   const seen = loadSeen(url);
-  const changed = [];
-  // Unpushed local changes (outbox) are re-applied on top of whatever is pulled, so a
-  // pull never loses them.
   const ops = getOutbox();
+  const before = Object.fromEntries(Object.keys(TYPES).map(f => [f, getItem(f)]));
+  const fetched = new Set();
   for (const [file, sha] of Object.entries(remote)) {
-    if (seen[file] === sha) continue;
+    const localOk = !TYPES[file] || seen[`${file}#local`] === textHash(getItem(file));
+    if (seen[file] === sha && localOk) continue;
     const text = await fetchOne(loc, file, pat);
-    const type = TYPES[file];
     if (file === 'mappings.csv') {
       // Rules for auto-categorising imports — stored, nothing to re-render.
       if (stripBom(text) !== stripBom(getItem(file))) { parseMappings(text); setItem(file, text); }
       seen[file] = sha;
       continue;
     }
-    const local = file === 'payments.csv' && ops.length ? replayOutbox(text, ops).text : text;
-    if (stripBom(local) !== stripBom(getItem(file))) {
-      const v = validateHeaders(text, type);
-      if (!v.ok) throw Object.assign(new Error(`${file} on GitHub doesn't match the expected columns (missing: ${v.missing.join(', ')}) — not applied.`), { kind: 'invalid' });
-      setItem(file, local);
-      changed.push(type);
-    }
+    const type = TYPES[file];
+    const v = validateHeaders(text, type);
+    if (!v.ok) throw Object.assign(new Error(`${file} on GitHub doesn't match the expected columns (missing: ${v.missing.join(', ')}) — not applied.`), { kind: 'invalid' });
+    // Unpushed local changes (outbox) are re-applied on top, so a pull never loses them.
+    const next = file === 'payments.csv' && ops.length ? replayOutbox(text, ops).text : text;
+    if (stripBom(next) !== stripBom(getItem(file))) setItem(file, next);
+    fetched.add(file);
     seen[file] = sha;
   }
-  saveSeen(url, seen);
   // categories.csv must reflect the unpushed payments too.
-  if (ops.length && (changed.includes('payments') || changed.includes('categories'))) {
-    recomputeLocalCategories(getItem('payments.csv'), outboxMonths(ops));
-    if (!changed.includes('categories')) changed.push('categories');
+  if (ops.length && fetched.size) recomputeLocalCategories(getItem('payments.csv'), outboxMonths(ops));
+  const changed = [];
+  for (const file of Object.keys(TYPES)) {
+    const now = getItem(file);
+    if (now != null) seen[`${file}#local`] = textHash(now);
+    if (stripBom(now) !== stripBom(before[file])) changed.push(TYPES[file]);
   }
+  saveSeen(url, seen);
   return { changed };
 }
 
