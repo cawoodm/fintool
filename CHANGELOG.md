@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 29.11.2026 (v0.16.2 – v0.32.1)
+# 29.11.2026 (v0.16.2 – v0.32.2)
 
+- **v0.32.2** · Without a token, files are read from raw.githubusercontent.com instead of the GitHub API — public data folders load reliably (the anonymous API limit of 60 requests/hour is shared by everyone on the same network)
 - **v0.32.1** · Demo data now lives in this repository (`demo/`) and can be loaded with Import → GitHub `https://github.com/cawoodm/fintool/tree/main/demo` — no token needed for a public repository. Without a token, auto-sync checks every 10 minutes (GitHub's limit for anonymous use) and "Push to GitHub" starts unchecked
 - **v0.32.0** · New user guide with screenshots (demo data) for every feature — getting started, the tabs, editing payments, importing, mapping rules, saving & sync, chat, data files. Opened with the new **?** icon in the header
 - **v0.31.4** · Share link: the link now stays in the address bar after it's opened, so "Add to Home Screen" on iPhone/iPad keeps the credentials. It's removed only when it no longer matches your settings — when you change the token (or URL / an API key) or decline the link. A link that was already handled never asks again (e.g. a home-screen icon that always opens it)

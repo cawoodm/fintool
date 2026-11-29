@@ -112,6 +112,24 @@ export function parseGithubUrl(url) {
 
 export async function fetchOne(loc, file, pat) {
   const dir = loc.path ? `${loc.path}/` : '';
+  // No token → public repo: read the file from raw.githubusercontent.com. It has no API
+  // rate limit (anonymous API calls are limited to 60/hour per IP, shared by everyone on
+  // the same network) and allows browser requests (CORS). It may lag a few minutes behind.
+  if (!cleanToken(pat)) {
+    const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(loc.owner)}/${encodeURIComponent(loc.repo)}/${loc.branch.split('/').map(encodeURIComponent).join('/')}/${encPath(dir + file)}`;
+    let res;
+    try {
+      res = await fetch(rawUrl, { cache: 'no-store' });
+    } catch (e) {
+      throw new Error(`Can't reach raw.githubusercontent.com while fetching ${file} (${e.message}) — offline or blocked.`);
+    }
+    if (res.ok) return res.text();
+    if (res.status === 404) {
+      const where = `${loc.owner}/${loc.repo}/${loc.path ? loc.path + '/' : ''}${file}@${loc.branch}`;
+      throw new Error(`${file} not found at ${where} (or the repo is private — add a token below).`);
+    }
+    throw new Error(`Failed to fetch ${file} from GitHub (${res.status} ${res.statusText}).`);
+  }
   const apiUrl =
     `${API}/repos/${loc.owner}/${loc.repo}/contents/${encodeURI(dir + file)}` +
     `?ref=${encodeURIComponent(loc.branch)}`;
