@@ -29,19 +29,6 @@ const vendorTesseract = {
   closeBundle() { copyTesseract(resolve(__dirname, 'dist')); },
 };
 
-// Copy demo/*.csv (the anonymized demo data) into dist/demo/ so loadDemoData() can fetch
-// them at runtime from `${BASE_URL}demo/<name>.csv` (in dev Vite serves the project root).
-const copyDemo = {
-  name: 'copy-demo',
-  closeBundle() {
-    const out = resolve(__dirname, 'dist/demo');
-    mkdirSync(out, { recursive: true });
-    for (const f of ['income.csv', 'categories.csv', 'payments.csv', 'mappings.csv']) {
-      cpSync(resolve(__dirname, 'demo', f), resolve(out, f));
-    }
-  },
-};
-
 function probePortFree(port, host) {
   return new Promise((resolvePromise) => {
     const tester = net.createServer();
@@ -82,7 +69,7 @@ const pickFreeLoopbackPort = {
 export default defineConfig({
   // package.json version, shown next to the FinTool title (see app.js).
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [vendorTesseract, copyDemo, pickFreeLoopbackPort],
+  plugins: [vendorTesseract, pickFreeLoopbackPort],
   server: {
     host: true, // listen on all addresses so other devices on the LAN can connect
     allowedHosts: true, // accept any Host header (e.g. *.ngrok-free.app tunnels)

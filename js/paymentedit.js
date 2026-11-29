@@ -5,7 +5,7 @@
 // `edit` operation. With "Push to GitHub" checked the outbox is pushed at once (this change
 // plus anything queued before it, in order); unchecked it waits for the header sync button.
 
-import { getItem, setItem, isDemoMode } from './storage.js';
+import { getItem, setItem } from './storage.js';
 import { applyPaymentEdits } from './recategorize.js';
 import { addToOutbox, pushOutbox, recomputeLocalCategories, pendingCount } from './outbox.js';
 import { validateRow } from './paymentrows.js';
@@ -32,7 +32,7 @@ const euDate = iso => (iso ? iso.split('-').reverse().join('.') : '');
 export function openPaymentEditor({ payment, mode = 'edit', categories = new Map(), sources = [], onSaved = () => {} }) {
   modal?.remove();
   const del = mode === 'delete';
-  const hasGithub = !!getItem('github_url') && !isDemoMode(); // demo data: local only
+  const hasGithub = !!getItem('github_url');
   const v = {
     source: payment.source || '',
     date: payment.date || '',

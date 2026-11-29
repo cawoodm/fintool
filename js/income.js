@@ -8,7 +8,7 @@
 //   Profit/loss  Net Income − Expenses
 //   Balance Diff Bank Balance − previous month's Bank Balance
 
-import { getItem, setItem, isDemoMode } from './storage.js';
+import { getItem, setItem } from './storage.js';
 import { parseGithubUrl, checkWritableRepo, appendCsvLine } from './github.js';
 
 const NUM_RE = /^-?\d+(\.\d+)?$/;
@@ -177,7 +177,7 @@ export function openIncomeDialog({ income, categories }) {
     const errs = validateIncome(v);
     if (errs.length) { setStatus(errs.join(' · '), 'err'); return; }
     const line = toIncomeLine(v);
-    const url = isDemoMode() ? null : getItem('github_url'); // demo data: save locally only
+    const url = getItem('github_url');
     saveBtn.disabled = true;
     try {
       let text;

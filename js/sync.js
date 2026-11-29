@@ -6,7 +6,7 @@
 // applied when its content differs from what is loaded. A token GitHub rejected (401)
 // pauses syncing until the token changes.
 
-import { getItem, setItem, isDemoMode } from './storage.js';
+import { getItem, setItem } from './storage.js';
 import { parseGithubUrl, listDataFolder, fetchOne, cleanToken } from './github.js';
 import { validateHeaders } from './importer.js';
 import { parseMappings } from './mappings.js';
@@ -45,7 +45,6 @@ export function textHash(t) {
 export async function syncOnce() {
   const url = getItem('github_url');
   if (!url) return { changed: [], skipped: 'no GitHub folder configured' };
-  if (isDemoMode()) return { changed: [], skipped: 'demo data shown' };
   const pat = getItem('github_pat') || '';
   const loc = parseGithubUrl(url);
   const remote = await listDataFolder(loc, pat);

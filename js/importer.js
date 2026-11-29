@@ -1,6 +1,6 @@
-import { getItem, setItem, removeItem, setDemoMode } from './storage.js';
+import { getItem, setItem, removeItem } from './storage.js';
 import { dropShareHashIfOutdated } from './share.js';
-import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories } from './outbox.js';
+import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories, clearOutbox } from './outbox.js';
 import { fetchGithubCsvs, cleanToken, testToken } from './github.js';
 
 const KEYS = {
@@ -58,26 +58,19 @@ export function getLocalCsv(type) {
 
 export function clearAllCsvs() {
   Object.values(KEYS).forEach(k => removeItem(k));
-  setDemoMode(false);
 }
 
-// Load the demo data (anonymized, demo/ in the repo: ~2 years of payments, income,
-// categories and mapping rules) into the /fintool/ localStorage namespace. Fetched at
-// runtime from /demo/ (dist/demo/ in prod via vite.config.js, the project root in dev).
-// Honors Vite's --base so it works at /fintool/ too.
+// The demo data: the anonymized demo/ folder of the public fintool repository.
+export const DEMO_URL = 'https://github.com/cawoodm/fintool/tree/main/demo';
+
+// Switch to the demo data: connect the app to the public demo folder like any data folder
+// (so auto-sync keeps it current) and remove the token — without one nothing can be written,
+// so demo data can never end up in a real repository. Unpushed local changes (outbox) are
+// discarded: they belong to the previous folder.
 export async function loadDemoData() {
-  const base = import.meta.env?.BASE_URL || '/';
-  const files = ['income.csv', 'categories.csv', 'payments.csv', 'mappings.csv'];
-  const texts = await Promise.all(files.map(async (f) => {
-    const res = await fetch(`${base}demo/${f}`);
-    if (!res.ok) throw new Error(`Demo fetch failed for ${f}: ${res.status}`);
-    return res.text();
-  }));
-  setItem(KEYS.income, texts[0]);
-  setItem(KEYS.categories, texts[1]);
-  setItem(KEYS.payments, texts[2]);
-  setItem('mappings.csv', texts[3]);
-  setDemoMode(true);
+  removeItem(GH_PAT_KEY);
+  clearOutbox();
+  await importFromGithub({ url: DEMO_URL, pat: '' });
 }
 
 // Pull the three CSVs from a GitHub directory URL, validate their headers, and
@@ -110,7 +103,6 @@ export async function importFromGithub({ url, pat }) {
   if (ops.length) recomputeLocalCategories(getItem(KEYS.payments), outboxMonths(ops));
   if (blobs.mappings != null) setItem('mappings.csv', blobs.mappings); // optional auto-categorisation rules
   setItem(GH_URL_KEY, trimmedUrl);
-  setDemoMode(false); // real data loaded
   // Only ever store a token here; never delete the saved one because a field was blank
   // (clearing the token field itself is the explicit way to remove it).
   if (trimmedPat) setItem(GH_PAT_KEY, trimmedPat);
@@ -221,7 +213,6 @@ export function initImporter(onReload) {
         const result = validateHeaders(text, targetType);
         if (result.ok) {
           setItem(KEYS[result.type], text);
-          setDemoMode(false); // own files dropped in
           successes.push({ file: file.name, type: result.type });
         } else if (targetType) {
           errors.push(

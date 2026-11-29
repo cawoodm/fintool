@@ -5,7 +5,7 @@
 // Only the approved CSV rows are sent to GitHub — never the image or OCR text.
 // Untrusted text is rendered via textContent / input values only.
 
-import { getItem, setItem, isDemoMode } from './storage.js';
+import { getItem, setItem } from './storage.js';
 import { parseScreenshot, isoDate, transactionText, amountRegions, sparkAmountWords } from './ccparser.js';
 import {
   parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu, euToIso, validIsoDate,
@@ -82,7 +82,6 @@ let modal;
 let $;
 
 function ghLoc() {
-  if (isDemoMode()) return null; // demo data: everything stays in this browser
   const url = getItem('github_url');
   if (!url) return null;
   try { return parseGithubUrl(url); } catch { return null; }
@@ -905,8 +904,9 @@ const pushing = () => !!ghLoc() && $.push.checked;
 
 function updateSummary() {
   const loc0 = ghLoc();
-  $.push.disabled = !loc0;
-  if (!loc0) $.push.checked = false;
+  const canPush = !!loc0 && !!getItem('github_pat'); // saving to GitHub needs a token
+  $.push.disabled = !canPush;
+  if (!canPush) $.push.checked = false;
   if (state.mode === 'recat') {
     const changed = state.rows.filter(r => isChanged(r) && !r.deleted).length;
     const deleted = state.rows.filter(r => r.deleted).length;
@@ -914,14 +914,14 @@ function updateSummary() {
     const loc = ghLoc();
     $.summary.textContent = `${state.rows.length} payment${state.rows.length === 1 ? '' : 's'} · ${changed} changed`
       + (deleted ? ` · ${deleted} to delete` : '') + (invalid ? ` · ${invalid} need${invalid === 1 ? 's' : ''} fixing` : '')
-      + (!loc ? (isDemoMode() ? ' (demo data — saved in this browser only)' : ' (saved in this browser only — no GitHub folder configured)') : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)');
+      + (!loc ? ' (saved in this browser only — no GitHub folder configured)' : !getItem('github_pat') ? ' (no GitHub token — saved in this browser only)' : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)');
     $.save.disabled = state.busy || !(changed + deleted) || !!invalid;
     return;
   }
   const total = state.rows.reduce((s, r) => s + (Number.isNaN(toMinor(r.amount)) ? 0 : toMinor(r.amount)), 0);
   const invalid = state.rows.filter(r => validateRow(r, { period: $.period.value }).length).length;
   const loc = ghLoc();
-  const target = !loc ? (isDemoMode() ? ' → this browser only (demo data)' : ' → this browser only (no GitHub folder configured)') : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)';
+  const target = !loc ? ' → this browser only (no GitHub folder configured)' : !getItem('github_pat') ? ' → this browser only (no GitHub token — read-only folder)' : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)';
   $.summary.textContent = `${state.rows.length} transaction${state.rows.length === 1 ? '' : 's'} · ${BILLED_CURRENCY} ${(total / 100).toFixed(2)}`
     + (invalid ? ` · ${invalid} need${invalid === 1 ? 's' : ''} fixing` : '') + target;
   $.save.disabled = state.busy || !state.rows.length || !!invalid || !$.source.value.trim();

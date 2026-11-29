@@ -28,11 +28,11 @@ No GitHub? Drag the CSV files onto the window instead — they are then kept in 
 
 ## 3. Try it with demo data
 
-- The flask button shows the demo data — the data in this guide's screenshots (Jan 2025 –
-  Nov 2026). While it's shown, nothing is synced with or saved to your GitHub folder; the
-  header shows **Demo data · Back to my data** to return to your own data.
-- Or use Import → GitHub with `https://github.com/cawoodm/fintool/tree/main/demo` and **no
-  token** — it's public. Without a token FinTool can read but not save.
+The flask button switches to the demo data — the data in this guide's screenshots (Jan 2025 –
+Nov 2026). It connects FinTool to the public demo folder
+(`https://github.com/cawoodm/fintool/tree/main/demo`) and **removes your token** from this
+browser, so the demo can't mix with or be saved into your own data. Your data on GitHub is not
+touched; to get back, enter your folder URL and token in Import → GitHub, or open your share link.
 
 ## Share link — set up another device
 

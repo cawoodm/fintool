@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 29.11.2026 (v0.16.2 – v0.33.2)
+# 29.11.2026 (v0.16.2 – v0.34.0)
 
+- **v0.34.0** · The Demo data button now switches FinTool to the public demo folder (github.com/cawoodm/fintool/tree/main/demo) and removes your token from the browser — one data source at a time, and nothing can be written, so demo and real data can't get mixed. The confirmation says how to get back (Import → GitHub with your folder URL and token, or your share link) and warns about changes not pushed yet. Replaces the "Back to my data" demo mode from v0.33.1. Without a token the editors show "read-only" and Push to GitHub is disabled
 - **v0.33.2** · Demo data: payments and categories now have notes again (made-up ones like "Weekly shop" or "School trip", about one payment in six) instead of none
 - **v0.33.1** · Fix: the Demo data button showed your own data again after a few seconds (auto-sync pulled it back) and could mix demo payments with your real categories. The demo is now a proper mode: while it's shown, nothing is synced with or saved to your GitHub folder, and the header shows **Demo data · Back to my data** to return
 - **v0.33.0** · The Demo data button (flask) now loads the anonymized demo data — about 2,250 payments from January 2025 to November 2026, with income, categories and mapping rules — instead of the small six-month sample. The demo data was cut to half (the older half dropped)
