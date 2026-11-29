@@ -79,7 +79,8 @@ main { padding: 18px; max-width: 1600px; margin: 0 auto; }
 .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .chart-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
 .chart-card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.chart-card canvas { max-height: 320px; }
+.chart-box { position: relative; height: 340px; }
+.chart-box canvas { max-height: none; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 10px; }
 .toolbar label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
@@ -451,7 +452,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .kpi { padding: 12px 14px; }
   .kpi-value { font-size: 18px; }
-  .chart-card canvas { max-height: 260px; }
+  .chart-box { height: 280px; }
 
   /* --- Toolbars: full-width search, controls wrap --- */
   .toolbar { gap: 6px; }

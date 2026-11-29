@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.16.2)
+
+- Charts fill a fixed-height box (340px, 280px on tablets/phones) instead of keeping a 2:1 aspect ratio — on iPad the "spend per month" bars were squeezed into a thin strip
+- Spend-per-month chart: compact legend below the chart, horizontal month labels, and the y-axis starts at 0 unless negative amounts are material
+
 # 28.11.2026 (v0.16.1)
 
 - Payments tab: removed the local Category, SubCategory and From/To filters (the global header filters cover them); Source and search remain. Saved values for the removed filters are cleaned up

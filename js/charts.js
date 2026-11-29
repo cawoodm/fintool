@@ -19,10 +19,20 @@ Chart.defaults.plugins.legend.labels.boxWidth = 12;
 const currencyTick = v => formatChf(v, { decimals: 0 });
 
 const charts = {};
+// Every chart fills a fixed-height box (.chart-box, sized in CSS per screen width)
+// instead of keeping a 2:1 aspect ratio — on tablets the ratio left legends and axis
+// labels squeezing the plot into a thin strip.
 function mount(id, config) {
   if (charts[id]) charts[id].destroy();
   const canvas = document.getElementById(id);
   if (!canvas) return null;
+  if (!canvas.parentElement.classList.contains('chart-box')) {
+    const box = document.createElement('div');
+    box.className = 'chart-box';
+    canvas.replaceWith(box);
+    box.append(canvas);
+  }
+  config.options = { ...(config.options || {}), maintainAspectRatio: false };
   charts[id] = new Chart(canvas, config);
   return charts[id];
 }
@@ -126,6 +136,18 @@ export function stackedBarCategoriesByMonth(rows, keyField = 'category') {
     const k = `${r.month}|${r[keyField]}`;
     byKey.set(k, (byKey.get(k) || 0) + r.expenses);
   }
+  // A few small negatives (refunds) would otherwise push the axis a whole "nice" step
+  // below zero (e.g. -5'000 for -13.86). Start at 0 unless negatives are material.
+  let neg = 0;
+  let pos = 0;
+  for (const m of months) {
+    let n = 0;
+    let p = 0;
+    for (const cat of cats) { const v = byKey.get(`${m}|${cat}`) || 0; if (v < 0) n += v; else p += v; }
+    neg = Math.min(neg, n);
+    pos = Math.max(pos, p);
+  }
+  const yMin = neg < 0 && -neg > 0.02 * pos ? undefined : 0;
   mount('chart-stack', {
     type: 'bar',
     data: {
@@ -138,8 +160,16 @@ export function stackedBarCategoriesByMonth(rows, keyField = 'category') {
     },
     options: {
       responsive: true,
-      plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatChf(c.parsed.y, { decimals: 0 })}` } } },
-      scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: currencyTick } } },
+      plugins: {
+        // Compact legend so many categories don't eat the plot area.
+        legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, padding: 8, font: { size: 11 } } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatChf(c.parsed.y, { decimals: 0 })}` } },
+      },
+      scales: {
+        // Horizontal month labels, thinned out automatically instead of rotated.
+        x: { stacked: true, ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 8 } },
+        y: { stacked: true, beginAtZero: true, min: yMin, ticks: { callback: currencyTick, maxTicksLimit: 6 } },
+      },
     },
   });
 }
