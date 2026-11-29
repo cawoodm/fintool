@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 29.11.2026 (v0.16.2 – v0.33.1)
+# 29.11.2026 (v0.16.2 – v0.33.2)
 
+- **v0.33.2** · Demo data: payments and categories now have notes again (made-up ones like "Weekly shop" or "School trip", about one payment in six) instead of none
 - **v0.33.1** · Fix: the Demo data button showed your own data again after a few seconds (auto-sync pulled it back) and could mix demo payments with your real categories. The demo is now a proper mode: while it's shown, nothing is synced with or saved to your GitHub folder, and the header shows **Demo data · Back to my data** to return
 - **v0.33.0** · The Demo data button (flask) now loads the anonymized demo data — about 2,250 payments from January 2025 to November 2026, with income, categories and mapping rules — instead of the small six-month sample. The demo data was cut to half (the older half dropped)
 - **v0.32.2** · Without a token, files are read from raw.githubusercontent.com instead of the GitHub API — public data folders load reliably (the anonymous API limit of 60 requests/hour is shared by everyone on the same network)
