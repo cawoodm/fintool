@@ -8,7 +8,7 @@
 import { getItem, setItem } from './storage.js';
 import { parseScreenshot, isoDate, transactionText } from './ccparser.js';
 import {
-  parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu,
+  parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu, euToIso,
 } from './paymentrows.js';
 import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
@@ -70,6 +70,7 @@ const state = {
   setAllValue: '', // value being applied by "Set all empty categories to"
   showSetup: false, // setup section reopened while screenshots exist
   mode: 'import',   // 'import' (screenshots/statements) | 'recat' (recategorize existing payments)
+  dupOnly: false,   // "Duplicates only" pill: show just rows flagged as possible duplicates
 };
 
 let modal;
@@ -419,10 +420,24 @@ function fmtAmount(a) {
 // Recategorize mode: has this row's category/subcategory been changed?
 const isChanged = r => r.payment && (canonicalCategory(r.category) !== r.origCategory || canonicalSub(r.category, r.subcategory) !== r.origSub);
 
+// One "Possible duplicate" chip text for an existing payments.csv row.
+const dupText = p => {
+  const ctx = [p.Source, p.Text].filter(Boolean).join(' ');
+  return `Possible duplicate: ${p.Date} · ${fmtAmount(p.Amount)}${ctx ? ` · ${ctx.length > 40 ? ctx.slice(0, 39) + '…' : ctx}` : ''}`;
+};
+
 function flagsFor() {
   if (state.mode === 'recat') {
-    return state.rows.map(r => {
+    // Other payments in payments.csv with the same amount within ±2 days (the payment
+    // itself is in the index too, so one exact match of itself is removed).
+    const dups = findDuplicates(state.rows, state.existingIndex);
+    return state.rows.map((r, i) => {
       const f = [];
+      const others = [...dups[i].existing];
+      const self = others.findIndex(p => euToIso(p.Date) === r.date && String(p.Text || '').trim().replace(/\s+/g, ' ') === String(r.text || '').trim().replace(/\s+/g, ' '));
+      if (self >= 0) others.splice(self, 1);
+      for (const p of others.slice(0, 2)) f.push({ kind: 'dup', text: dupText(p) });
+      if (others.length > 2) f.push({ kind: 'dup', text: `+${others.length - 2} more` });
       if (isChanged(r)) {
         const from = [r.origCategory || '—', r.origSub].filter(Boolean).join(' / ');
         const to = [canonicalCategory(r.category) || '—', r.subcategory].filter(Boolean).join(' / ');
@@ -439,11 +454,8 @@ function flagsFor() {
     const f = [];
     const errs = validateRow(r, { period });
     if (errs.length) f.push({ kind: 'err', text: errs.join(' · ') });
-    for (const p of dups[i].existing.slice(0, 2)) {
-      // Date and amount first so they are never cut off; the rest is context.
-      const ctx = [p.Source, p.Text].filter(Boolean).join(' ');
-      f.push({ kind: 'dup', text: `Possible duplicate: ${p.Date} · ${fmtAmount(p.Amount)}${ctx ? ` · ${ctx.length > 40 ? ctx.slice(0, 39) + '…' : ctx}` : ''}` });
-    }
+    // Date and amount first so they are never cut off; the rest is context.
+    for (const p of dups[i].existing.slice(0, 2)) f.push({ kind: 'dup', text: dupText(p) });
     if (dups[i].existing.length > 2) f.push({ kind: 'dup', text: `+${dups[i].existing.length - 2} more` });
     if (dups[i].batch.length) {
       const o = state.rows[dups[i].batch[0]];
@@ -593,6 +605,8 @@ function renderRows() {
   const scroller = modal?.querySelector('.cc-body');
   const scrollTop = scroller ? scroller.scrollTop : 0;
   if (scroller) scroller.style.minHeight = `${scroller.scrollHeight}px`; // no collapse while redrawing
+  // Always in ascending date order (stable: equal dates keep their order).
+  state.rows.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   try {
     renderRowsNow();
   } finally {
@@ -603,22 +617,33 @@ function renderRows() {
   }
 }
 
+const isDup = f => f.some(x => x.kind === 'dup');
+
 function renderRowsNow() {
   const flags = flagsFor();
-  const flagEls = [];
-  $.rows.replaceChildren(...state.rows.map((r, idx) => {
+  const dupCount = flags.filter(isDup).length;
+  if (state.dupOnly && !dupCount) state.dupOnly = false;
+  $.dupPill.textContent = `Duplicates only (${dupCount})`;
+  $.dupPill.setAttribute('aria-pressed', String(state.dupOnly));
+  $.dupPill.classList.toggle('active', state.dupOnly);
+  $.dupPill.disabled = !dupCount;
+  const flagEls = new Map(); // row index → its flag box
+  const shown = state.rows.map((r, idx) => [r, idx]).filter(([, idx]) => !state.dupOnly || isDup(flags[idx]));
+  $.rows.replaceChildren(...shown.map(([r, idx]) => {
     const flagBox = el('span', { class: 'cc-flags' });
     renderFlags(flagBox, flags[idx]);
-    flagEls.push(flagBox);
+    flagEls.set(idx, flagBox);
     const refreshFlags = () => {
       const all = flagsFor();
-      flagEls.forEach((b, i) => renderFlags(b, all[i]));
+      for (const [i, b] of flagEls) renderFlags(b, all[i]);
       updateSummary();
     };
     const ro = state.mode === 'recat'; // only Category/SubCategory are editable there
     const input = (k, label, props = {}) => el('label', { class: `cc-field cc-${k}` }, label,
       el('input', { value: r[k] ?? '', autocomplete: 'off', readOnly: ro, ...props,
-        oninput: e => { r[k] = e.target.value; refreshFlags(); } }));
+        oninput: e => { r[k] = e.target.value; refreshFlags(); },
+        // A changed date moves the row to its place in the (ascending) order.
+        onchange: k === 'date' ? () => renderRows() : null }));
     // Category and SubCategory are optional: picked from what payments.csv already uses
     // (SubCategory list follows the Category), or typed via "Other…".
     const subCombo = combo({
@@ -643,7 +668,7 @@ function renderRowsNow() {
       },
     });
     const cat = el('label', { class: 'cc-field cc-category' }, 'Category', catCombo.root);
-    return el('div', { class: 'cc-row' },
+    return el('div', { class: 'cc-row', 'data-idx': String(idx) },
       el('div', { class: 'cc-row-head' },
         el('span', { class: 'cc-num', textContent: `#${idx + 1}` }),
         flagBox,
@@ -660,15 +685,18 @@ function renderRowsNow() {
   }));
   $.setAllCombo.set(categoryNames(state.setAllValue), state.setAllValue);
   $.review.hidden = !state.rows.length;
+  if (state.dupOnly) $.rows.append(el('div', { class: 'cc-hidden-note', textContent: `${state.rows.length - shown.length} other transaction${state.rows.length - shown.length === 1 ? ' is' : 's are'} hidden by "Duplicates only" — they are still ${state.mode === 'recat' ? 'part of this list' : 'imported'}.` }));
   updateSummary();
 }
 
 function addManualRow() {
   const period = $.period.value || thisMonth();
   const date = today().startsWith(period) ? today() : `${period}-01`;
-  state.rows.push({ date, text: '', amount: '', category: '', subcategory: '', notes: '', pending: false, warnings: [] });
+  const row = { date, text: '', amount: '', category: '', subcategory: '', notes: '', pending: false, warnings: [] };
+  state.rows.push(row);
+  state.dupOnly = false; // show the new row
   renderRows();
-  $.rows.lastElementChild?.querySelector('.cc-text input')?.focus();
+  $.rows.querySelector(`.cc-row[data-idx="${state.rows.indexOf(row)}"] .cc-text input`)?.focus();
 }
 
 function updateSummary() {
@@ -914,9 +942,12 @@ function build() {
   $.applyMappings = el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: 'Apply mappings', hidden: true,
     title: 'Set Category/SubCategory from mappings.csv for every payment whose Text matches a rule', onclick: applyMappingsToAll });
   $.addRow = el('button', { type: 'button', class: 'btn-ghost cc-small', textContent: '+ Add transaction', onclick: addManualRow });
+  $.dupPill = el('button', { type: 'button', class: 'cc-pill', 'aria-pressed': 'false', textContent: 'Duplicates only (0)',
+    title: 'Show only transactions flagged as possible duplicates',
+    onclick: () => { state.dupOnly = !state.dupOnly; renderRows(); } });
   $.review.append(
     el('div', { class: 'cc-review-head' },
-      $.reviewTitle,
+      el('div', { class: 'cc-review-title' }, $.reviewTitle, $.dupPill),
       el('div', { class: 'cc-review-tools' }, $.applyMappings, $.setAll)),
     $.rows,
     $.addRow,

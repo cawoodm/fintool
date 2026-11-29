@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.23.0)
+
+- Import / Recategorize: transactions are always listed by date, oldest first (also after adding files or changing a date)
+- New "Duplicates only (n)" pill above the list shows just the transactions flagged as possible duplicates; the others stay part of the import/recategorization and are only hidden
+- Recategorize now also flags possible duplicates: another payment with the same amount within ±2 days
+
 # 29.11.2026 (v0.22.3)
 
 - Import / Recategorize: deleting a transaction (or any redraw of the list, e.g. after Set all empty, Apply mappings or a new category via Other…) keeps the scroll position instead of jumping back to the top of the dialog
