@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.23.1)
+
+- Cembra CSV import: transactions now get the booking date from the statement instead of the transaction date hidden in the foreign-currency details (e.g. a toll booked 09.11 is no longer imported as 06.11)
+
 # 29.11.2026 (v0.23.0)
 
 - Import / Recategorize: transactions are always listed by date, oldest first (also after adding files or changing a date)

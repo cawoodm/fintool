@@ -5,13 +5,13 @@
   "skippedRepayments": 1,
   "transactions": [
     { "date": "2026-11-28", "amount": "63.90", "text": "Corner Shop 12 Townsville CHE" },
-    { "date": "2026-11-26", "amount": "16.09", "text": "ROAD TOLL SA CIDADE PRT" },
-    { "date": "2026-11-22", "amount": "8.95", "text": "SHOP A,B TOWN PRT" },
-    { "date": "2026-11-15", "amount": "18.75", "text": "TOLL PLAZA 33615 FRA" },
-    { "date": "2026-11-15", "amount": "18.75", "text": "TOLL PLAZA 33615 FRA" },
+    { "date": "2026-11-27", "amount": "16.09", "text": "ROAD TOLL SA CIDADE PRT" },
+    { "date": "2026-11-23", "amount": "8.95", "text": "SHOP A,B TOWN PRT" },
+    { "date": "2026-11-17", "amount": "18.75", "text": "TOLL PLAZA 33615 FRA" },
+    { "date": "2026-11-17", "amount": "18.75", "text": "TOLL PLAZA 33615 FRA" },
     { "date": "2026-11-14", "amount": "0.35", "text": "Transaktion in CHF (Ausland)" },
     { "date": "2026-11-13", "amount": "260.55", "text": "FERRY CO ASHFORD GBR" },
     { "date": "2026-11-12", "amount": "-47.90", "text": "Online Store (Onlin Zürich CHE" },
-    { "date": "2026-10-31", "amount": "16.63", "text": "BAKERY SOBREIRO PRT" }
+    { "date": "2026-11-01", "amount": "16.63", "text": "BAKERY SOBREIRO PRT" }
   ]
 }

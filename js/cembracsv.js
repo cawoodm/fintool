@@ -8,8 +8,8 @@
 // Mapped to the conventions of the existing CC rows in payments.csv:
 //   - Text  = Description with runs of spaces collapsed and the foreign-currency tail
 //             ("11/26/26  16,87 EUR FX…") removed → "VIA VERDE PAY SA CIDADE PRT"
-//   - Date  = the transaction date inside that tail when present (MM/DD/YY), else the
-//             booking date (DD-MM-YYYY)
+//   - Date  = the booking date (DD-MM-YYYY), as on the statement. The transaction date
+//             in the FX tail (MM/DD/YY) is ignored.
 //   - Debit → positive amount, Credit (refund) → negative
 //   - Card repayments ("Ihre Zahlung") are skipped: they are already in the bank account
 //     data (SGKB "OUT CC CEMBRA …").
@@ -46,14 +46,11 @@ export function parseCembraCsv(text) {
     if (kind === 'credit' && /^ihre zahlung$/i.test(description.trim())) { repayments++; continue; }
 
     const warnings = [];
-    let date = bookingIso(booking);
+    const date = bookingIso(booking);
     let desc = description.replace(/\s+/g, ' ').trim();
     const fx = description.trim().match(FX_TAIL);
     let original = '';
     if (fx) {
-      const yyyy = 2000 + Number(fx[3]);
-      const d = new Date(yyyy, Number(fx[1]) - 1, Number(fx[2]));
-      if (d.getMonth() === Number(fx[1]) - 1) date = `${yyyy}-${pad(fx[1])}-${pad(fx[2])}`;
       original = `${fx[5]} ${fx[4].replace(/'/g, '').replace(',', '.')}`;
       desc = description.trim().slice(0, fx.index).replace(/\s+/g, ' ').trim();
     }

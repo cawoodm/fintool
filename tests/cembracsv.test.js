@@ -30,8 +30,8 @@ describe('Cembra statement CSV', () => {
   it('maps to the payments.csv conventions', () => {
     expect(r.transactions.map(t => [t.date, t.merchant, t.amount])).toEqual([
       ['2026-11-28', 'Corner Shop 12 Townsville CHE', '63.90'],          // booking date, spaces collapsed
-      ['2026-11-26', 'ROAD TOLL SA CIDADE PRT', '16.09'],                 // transaction date from FX tail, tail removed
-      ['2026-11-22', 'SHOP A,B TOWN PRT', '8.95'],                        // quoted comma kept
+      ['2026-11-27', 'ROAD TOLL SA CIDADE PRT', '16.09'],                 // booking date (not the FX tail's), tail removed
+      ['2026-11-23', 'SHOP A,B TOWN PRT', '8.95'],                        // quoted comma kept
       ['2026-11-14', 'Transaktion in CHF (Ausland)', '0.35'],             // fees are expenses
       ['2026-11-12', 'Online Store (Onlin Zürich CHE', '-47.90'],         // refund (credit) → negative
       ['2026-11-13', 'FERRY CO ASHFORD GBR', '260.55'],
