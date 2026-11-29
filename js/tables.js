@@ -188,6 +188,7 @@ export function renderTable(container, rows, columns, opts = {}) {
     const display = out.slice(0, CAP);
     for (const r of display) {
       const tr = document.createElement('tr');
+      if (opts.rowClass) { const cls = opts.rowClass(r); if (cls) tr.className = cls; }
       for (const c of columns) {
         const td = document.createElement('td');
         td.classList.add(`col-${c.key}`);

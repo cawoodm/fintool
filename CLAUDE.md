@@ -19,7 +19,7 @@ No linter. `console.assert` calls in `app.js:main` warn in the browser console w
 
 ## Versioning (always)
 
-After every completed, committed task: bump `package.json` `version` (semver — patch for fixes/tweaks, minor for new features), add a dated entry at the top of `CHANGELOG.md`, run `npm install --package-lock-only` so `package-lock.json` matches, and report the new version to the user. The version is shown next to the FinTool title (`__APP_VERSION__`, injected by `vite.config.js`).
+After every completed, committed task: bump `package.json` `version` (semver — patch for fixes/tweaks, minor for new features), add a dated entry at the top of `CHANGELOG.md`, run `npm install --package-lock-only` so `package-lock.json` matches, and report the new version to the user. Every version must have its entry — the changelog is shown in the app when the version is clicked (`CHANGELOG.md?raw`). The version is shown next to the FinTool title (`__APP_VERSION__`, injected by `vite.config.js`).
 
 ## Architecture
 

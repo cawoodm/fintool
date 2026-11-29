@@ -526,3 +526,17 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .inc-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .inc-actions button { min-height: 40px; }
 #btn-add-income { margin-left: auto; }
+
+/* Categories table: subcategory rows (computed from payments) indented under their category */
+table.data tr.row-sub td.col-subCategory { padding-left: 22px; }
+table.data tr.row-sub td { color: var(--muted); }
+table.data tr.row-sub td.col-subCategory, table.data tr.row-sub td.col-expenses { color: var(--text); }
+
+/* Version → changelog */
+.app-version { cursor: pointer; }
+.app-version:hover, .app-version:focus-visible { color: var(--accent); text-decoration: underline; outline: none; }
+.changelog-dialog { width: 720px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.changelog-body { overflow-y: auto; font-size: 14px; }
+.changelog-body h1 { font-size: 15px; margin: 18px 0 6px; }
+.changelog-body h1:first-child { margin-top: 4px; }
+.changelog-body ul { margin: 0; padding-left: 20px; }

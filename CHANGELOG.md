@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.17.1)
+
+- Click the version next to the FinTool title to see this changelog in the app
+- Categories table: subcategory rows (computed from payments.csv, since categories.csv has none) no longer show "(from payments)" in Diff/Reason — they are indented under their category instead, and Diff/Reason only shows your own notes
+
 # 29.11.2026 (v0.17.0)
 
 - Payments table: the Source, Category and SubCategory column filters are drop-downs of the values in the table (plus "(none)"), with "Other…" to type free text; saved across sessions like the other filters

@@ -6,6 +6,7 @@ import { initImporter, loadDemoData, importFromGithub } from './importer.js';
 import { initScreenshotImporter } from './screenshot.js';
 import { startAutoSync } from './sync.js';
 import { openIncomeDialog } from './income.js';
+import changelogText from '../CHANGELOG.md?raw';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue } from './share.js';
 import { isRejectedToken, tokenFingerprint } from './github.js';
@@ -116,7 +117,7 @@ function buildSubCategoryRows(payments) {
     const key = `${month}|${p.category}|${p.subCategory}`;
     const entry = map.get(key) || {
       month, category: p.category, subCategory: p.subCategory,
-      expenses: 0, pct: null, reason: '(from payments)',
+      expenses: 0, pct: null, reason: '', derived: true, // computed from payments.csv (categories.csv has no subcategories)
     };
     entry.expenses += (p.amount || 0);
     map.set(key, entry);
@@ -207,6 +208,7 @@ function renderCategoriesTab() {
 
   state.tables.categories = renderTable(document.getElementById('table-categories'), combinedRows, columns, {
     persistKey: 'categories',
+    rowClass: r => (r.derived ? 'row-sub' : ''),
     sortKey: 'month',
     sortDir: 'desc',
     extraFilter: buildFilter(),
@@ -790,6 +792,38 @@ function wireShareButton() {
   });
 }
 
+// Changelog modal (CHANGELOG.md bundled at build time, rendered with the CDN `marked`).
+function showChangelog() {
+  document.getElementById('changelog-modal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'changelog-modal';
+  modal.className = 'import-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', 'Changelog');
+  const body = document.createElement('div');
+  body.className = 'content markdown changelog-body';
+  // Our own checked-in file, but still escape to text if marked isn't available.
+  if (window.marked) body.innerHTML = window.marked.parse(changelogText.replace(/^# CHANGELOG\s*/, ''));
+  else body.textContent = changelogText;
+  const close = () => modal.remove();
+  const closeBtn = Object.assign(document.createElement('button'), { className: 'import-close', textContent: '✕', title: 'Close' });
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.addEventListener('click', close);
+  const head = document.createElement('div');
+  head.className = 'import-header';
+  head.append(Object.assign(document.createElement('h2'), { textContent: `Changelog — FinTool v${APP_VERSION}` }), closeBtn);
+  const dialog = document.createElement('div');
+  dialog.className = 'import-dialog changelog-dialog';
+  dialog.append(head, body);
+  const backdrop = Object.assign(document.createElement('div'), { className: 'import-backdrop' });
+  backdrop.addEventListener('click', close);
+  modal.append(backdrop, dialog);
+  modal.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.body.append(modal);
+  closeBtn.focus();
+}
+
 // Semver from package.json, injected at build time by vite.config.js `define`.
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
@@ -797,7 +831,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Ask the browser not to evict our storage (Safari may otherwise clear it under ITP/storage pressure).
   try { navigator.storage?.persist?.(); } catch { /* unsupported */ }
   const ver = document.getElementById('app-version');
-  if (ver && APP_VERSION) { ver.textContent = `v${APP_VERSION}`; ver.title = `FinTool ${APP_VERSION}`; }
+  if (ver && APP_VERSION) {
+    ver.textContent = `v${APP_VERSION}`;
+    ver.title = `FinTool ${APP_VERSION} — show changelog`;
+    ver.setAttribute('role', 'button');
+    ver.tabIndex = 0;
+    const show = () => showChangelog();
+    ver.addEventListener('click', show);
+    ver.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+  }
   importSharedConfig();
   // Editing the address bar to add/replace only the #cfg= fragment is a same-document
   // navigation: it fires hashchange but NOT DOMContentLoaded, so re-check on hashchange
