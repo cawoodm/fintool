@@ -72,6 +72,8 @@ const state = {
   showSetup: false, // setup section reopened while screenshots exist
   mode: 'import',   // 'import' (screenshots/statements) | 'recat' (recategorize existing payments)
   dupOnly: false,   // "Duplicates only" pill: show just rows flagged as possible duplicates
+  search: '',       // search box above the list: rows containing it in any field
+  setVisibleValue: '', // value being applied by "Set all shown categories to"
 };
 
 let modal;
@@ -620,6 +622,43 @@ function renderRows() {
 
 const isDup = f => f.some(x => x.kind === 'dup');
 
+// Search box: case-insensitive "contains" over every field of a row (date also as
+// DD.MM.YYYY, amount also without trailing zeros, empty category as "Unclassified").
+function rowMatchesSearch(r, q) {
+  if (!q) return true;
+  const d = String(r.date ?? '');
+  const eu = /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '';
+  const amt = String(r.amount ?? '');
+  const n = Number(amt);
+  const hay = [d, eu, r.text, amt, Number.isFinite(n) && amt !== '' ? String(n) : '', r.category || 'Unclassified', r.subcategory,
+    r.notes, r.source, $.source?.value].map(v => String(v ?? '')).join('\u0001').toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+
+// Rows currently shown (Duplicates only + search) as [row, index] pairs.
+function visibleRows(flags = flagsFor()) {
+  const q = state.search.trim();
+  return state.rows.map((r, idx) => [r, idx])
+    .filter(([r, idx]) => (!state.dupOnly || isDup(flags[idx])) && rowMatchesSearch(r, q));
+}
+
+// "Set all shown categories to": overwrite the category of every row the list shows
+// (after Duplicates only + search); a subcategory is kept only if it belongs to it.
+function setVisibleCategories(category) {
+  category = canonicalCategory(category);
+  if (!category) return;
+  registerValues(category);
+  const shown = visibleRows();
+  for (const [r] of shown) {
+    r.category = category;
+    r.mapped = null;
+    if (!subcategoryNames(category).includes(r.subcategory)) r.subcategory = '';
+  }
+  state.setVisibleValue = '';
+  setStatus(shown.length ? `Set "${category}" on ${shown.length} shown transaction${shown.length === 1 ? '' : 's'}.` : 'No transactions shown.');
+  renderRows();
+}
+
 function renderRowsNow() {
   const flags = flagsFor();
   const dupCount = flags.filter(isDup).length;
@@ -629,7 +668,7 @@ function renderRowsNow() {
   $.dupPill.classList.toggle('active', state.dupOnly);
   $.dupPill.disabled = !dupCount;
   const flagEls = new Map(); // row index → its flag box
-  const shown = state.rows.map((r, idx) => [r, idx]).filter(([, idx]) => !state.dupOnly || isDup(flags[idx]));
+  const shown = visibleRows(flags);
   $.rows.replaceChildren(...shown.map(([r, idx]) => {
     const flagBox = el('span', { class: 'cc-flags' });
     renderFlags(flagBox, flags[idx]);
@@ -688,7 +727,11 @@ function renderRowsNow() {
   }));
   $.setAllCombo.set(categoryNames(state.setAllValue), state.setAllValue);
   $.review.hidden = !state.rows.length;
-  if (state.dupOnly) $.rows.append(el('div', { class: 'cc-hidden-note', textContent: `${state.rows.length - shown.length} other transaction${state.rows.length - shown.length === 1 ? ' is' : 's are'} hidden by "Duplicates only" — they are still ${state.mode === 'recat' ? 'part of this list' : 'imported'}.` }));
+  const hidden = state.rows.length - shown.length;
+  const by = [state.dupOnly && '"Duplicates only"', state.search.trim() && 'the search'].filter(Boolean).join(' and ');
+  if (hidden && by) $.rows.append(el('div', { class: 'cc-hidden-note', textContent: `${hidden} other transaction${hidden === 1 ? ' is' : 's are'} hidden by ${by} — they are still ${state.mode === 'recat' ? 'part of this list' : 'imported'}.` }));
+  $.setVisibleCombo.set(categoryNames(state.setVisibleValue), state.setVisibleValue);
+  $.searchCount.textContent = state.search.trim() || state.dupOnly ? `${shown.length} of ${state.rows.length} shown` : '';
   updateSummary();
 }
 
@@ -804,6 +847,7 @@ function addManualRow() {
   const row = { date, text: '', amount: '', category: '', subcategory: '', notes: '', pending: false, warnings: [] };
   state.rows.push(row);
   state.dupOnly = false; // show the new row
+  state.search = ''; $.search.value = '';
   renderRows();
   $.rows.querySelector(`.cc-row[data-idx="${state.rows.indexOf(row)}"] .cc-text input`)?.focus();
 }
@@ -859,6 +903,7 @@ async function save() {
     setItem('payments.csv', res.text);
     setItem('screenshot_source', source);
     state.rows = [];
+    state.search = ''; if ($.search) $.search.value = '';
 
     // Keep categories.csv in step: recompute the months that got new payments.
     const months = [...new Set(records.map(r => r.Date.split('.').reverse().slice(0, 2).join('-')))];
@@ -959,6 +1004,7 @@ async function saveRecategorization() {
       commitUrl ? el('a', { href: commitUrl, target: '_blank', rel: 'noopener', textContent: 'View commit' }) : null,
       ' Reloading…'].filter(Boolean));
     state.rows = [];
+    state.search = ''; if ($.search) $.search.value = '';
     setTimeout(() => location.reload(), missing || catNote.includes('⚠') ? 6000 : 1500);
   } catch (e) {
     setStatus(`${e.message} Your changes are kept — fix and retry.`, 'err');
@@ -1054,10 +1100,17 @@ function build() {
   $.dupPill = el('button', { type: 'button', class: 'cc-pill', 'aria-pressed': 'false', textContent: 'Duplicates only (0)',
     title: 'Show only transactions flagged as possible duplicates',
     onclick: () => { state.dupOnly = !state.dupOnly; renderRows(); } });
+  $.search = el('input', { type: 'search', placeholder: 'Search all fields…', autocomplete: 'off', 'aria-label': 'Search transactions',
+    oninput: e => { state.search = e.target.value; renderRows(); } });
+  $.searchCount = el('span', { class: 'cc-search-count' });
+  $.setVisibleCombo = combo({ names: [], label: 'Set all shown categories to', onCommit: v => { state.setVisibleValue = v; setVisibleCategories(v); } });
+  $.setVisible = el('div', { class: 'cc-setall', title: 'Overwrites the category of every transaction the list currently shows (search and Duplicates only apply)' },
+    el('label', { class: 'cc-field' }, 'Set all shown categories to', $.setVisibleCombo.root));
   $.review.append(
     el('div', { class: 'cc-review-head' },
       el('div', { class: 'cc-review-title' }, $.reviewTitle, $.dupPill),
-      el('div', { class: 'cc-review-tools' }, $.applyMappings, $.setAll)),
+      el('div', { class: 'cc-review-tools' }, $.applyMappings, $.setAll, $.setVisible)),
+    el('div', { class: 'cc-search' }, $.search, $.searchCount),
     $.rows,
     $.addRow,
   );
@@ -1071,6 +1124,7 @@ function build() {
     for (const im of state.images) if (im.url) URL.revokeObjectURL(im.url);
     state.images = [];
     state.rows = [];
+    state.search = ''; if ($.search) $.search.value = '';
     $.raw.replaceChildren();
     $.warn.hidden = true;
     setStatus('');
@@ -1130,6 +1184,7 @@ function open() {
   if (state.mode === 'recat') {
     if (state.rows.some(isChanged) && !confirm('Discard the unsaved category changes and import instead?')) return;
     state.rows = [];
+    state.search = ''; if ($.search) $.search.value = '';
     setMode('import');
     setStatus('');
     renderRows();

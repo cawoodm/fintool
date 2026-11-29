@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.25.0)
+
+- Import / Recategorize: search box above the transactions — filters on every field (date also as DD.MM.YYYY, text, amount, category incl. "Unclassified", subcategory, notes, source); several words must all match. Shows "n of m shown"; hidden transactions are still imported
+- New "Set all shown categories to" drop-down: sets the category of every transaction currently shown (after search and Duplicates only), overwriting existing categories. "Set all empty categories to" still fills only those without one
+
 # 29.11.2026 (v0.24.0)
 
 - Import / Recategorize: new magic-wand button next to the delete button on every transaction. It opens a small dialog to create a mapping rule: Match is pre-filled with the transaction's Text (use * / ? as wildcards), Category and SubCategory with what is selected on the row. The rule is saved to mappings.csv on GitHub (created if missing) as the first rule, so it wins over older ones; a rule with the same match is replaced

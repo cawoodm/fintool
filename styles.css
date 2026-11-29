@@ -593,3 +593,9 @@ table.data tr.row-sub td.col-subCategory, table.data tr.row-sub td.col-expenses 
 .cc-rule-hint { font-size: 12px; color: var(--muted); margin-top: -4px; }
 .cc-rule-hint.warn { color: var(--neg); }
 .cc-rule-dialog .cc-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Import dialog: search above the list */
+.cc-search { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.cc-search input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
+.cc-search input:focus { outline: none; border-color: var(--accent); }
+.cc-search-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
