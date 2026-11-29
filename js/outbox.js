@@ -9,7 +9,7 @@
 // The local payments.csv is always "GitHub's latest + the outbox replayed" — auto-sync
 // re-applies the outbox when it pulls a newer payments.csv (see sync.js).
 
-import { getItem, setItem, removeItem } from './storage.js';
+import { getItem, setItem, removeItem, isDemoMode } from './storage.js';
 import { appendToCsvText, parsePayments } from './paymentrows.js';
 import { applyRecategorization, applyPaymentEdits } from './recategorize.js';
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
@@ -79,6 +79,7 @@ export async function pushOutbox() {
   if (!ops.length) return { pushed: 0, missing: [], catNote: '' };
   const url = getItem('github_url');
   if (!url) throw new Error('No GitHub folder configured (Import → GitHub).');
+  if (isDemoMode()) throw new Error('Demo data is shown — go back to your data first.');
   const loc = parseGithubUrl(url);
   const pat = getItem('github_pat');
   await checkWritableRepo(loc, pat);

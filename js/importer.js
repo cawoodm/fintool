@@ -1,4 +1,4 @@
-import { getItem, setItem, removeItem } from './storage.js';
+import { getItem, setItem, removeItem, setDemoMode } from './storage.js';
 import { dropShareHashIfOutdated } from './share.js';
 import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories } from './outbox.js';
 import { fetchGithubCsvs, cleanToken, testToken } from './github.js';
@@ -58,6 +58,7 @@ export function getLocalCsv(type) {
 
 export function clearAllCsvs() {
   Object.values(KEYS).forEach(k => removeItem(k));
+  setDemoMode(false);
 }
 
 // Load the demo data (anonymized, demo/ in the repo: ~2 years of payments, income,
@@ -76,6 +77,7 @@ export async function loadDemoData() {
   setItem(KEYS.categories, texts[1]);
   setItem(KEYS.payments, texts[2]);
   setItem('mappings.csv', texts[3]);
+  setDemoMode(true);
 }
 
 // Pull the three CSVs from a GitHub directory URL, validate their headers, and
@@ -108,6 +110,7 @@ export async function importFromGithub({ url, pat }) {
   if (ops.length) recomputeLocalCategories(getItem(KEYS.payments), outboxMonths(ops));
   if (blobs.mappings != null) setItem('mappings.csv', blobs.mappings); // optional auto-categorisation rules
   setItem(GH_URL_KEY, trimmedUrl);
+  setDemoMode(false); // real data loaded
   // Only ever store a token here; never delete the saved one because a field was blank
   // (clearing the token field itself is the explicit way to remove it).
   if (trimmedPat) setItem(GH_PAT_KEY, trimmedPat);
@@ -218,6 +221,7 @@ export function initImporter(onReload) {
         const result = validateHeaders(text, targetType);
         if (result.ok) {
           setItem(KEYS[result.type], text);
+          setDemoMode(false); // own files dropped in
           successes.push({ file: file.name, type: result.type });
         } else if (targetType) {
           errors.push(

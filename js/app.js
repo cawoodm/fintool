@@ -2,13 +2,13 @@ import { loadIncome, loadCategories, loadPayments, formatChf, filterByDateString
 import { renderTable } from './tables.js';
 import { lineBankBalance, barIncomeVsExpenses, pieExpensesByCategory, stackedBarCategoriesByMonth, lineIncomeExpensesBalance, PALETTE, setChartColors } from './charts.js';
 import { initChat, noteContextChange, recomputeCostPreview } from './chat.js';
-import { initImporter, loadDemoData, importFromGithub } from './importer.js';
+import { initImporter, loadDemoData, importFromGithub, clearAllCsvs } from './importer.js';
 import { initScreenshotImporter, openRecategorize } from './screenshot.js';
 import { startAutoSync } from './sync.js';
 import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
 import { openPaymentEditor } from './paymentedit.js';
 import { openIncomeDialog } from './income.js';
-import { getItem, setItem } from './storage.js';
+import { getItem, setItem, isDemoMode } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue, shareLinkId, seenShareLink, rememberShareLink, shareLinkOutdated, clearShareHash } from './share.js';
 import { isRejectedToken, tokenFingerprint } from './github.js';
 
@@ -732,7 +732,11 @@ function wireDemoButton() {
   const btn = document.getElementById('btn-demo');
   if (!btn) return;
   btn.addEventListener('click', async () => {
-    if (!confirm('Replace all imported data with example data? Your current import will be lost.')) return;
+    const hasGithub = !!getItem('github_url');
+    const msg = hasGithub
+      ? 'Show the demo data?\n\nYour own data stays safe on GitHub: while the demo is shown nothing is synced or saved there. Click "Back to my data" in the header to return.'
+      : 'Replace the data in this browser with the demo data?\n\nNo GitHub folder is connected, so your current data here will be lost.';
+    if (!confirm(msg)) return;
     try {
       await loadDemoData();
     } catch (err) {
@@ -741,6 +745,31 @@ function wireDemoButton() {
     }
     location.reload();
   });
+  // Demo mode: a header button to leave it (re-loads the real data from GitHub).
+  if (!isDemoMode()) return;
+  const exit = document.createElement('button');
+  exit.type = 'button';
+  exit.id = 'btn-demo-exit';
+  exit.className = 'import-btn demo-exit';
+  exit.textContent = getItem('github_url') ? 'Demo data · Back to my data' : 'Demo data · Exit';
+  exit.title = getItem('github_url') ? 'Leave the demo and load your own data from GitHub again' : 'Leave the demo (clears the demo data from this browser)';
+  exit.addEventListener('click', async () => {
+    exit.disabled = true;
+    try {
+      if (getItem('github_url')) {
+        await importFromGithub({ url: getItem('github_url'), pat: getItem('github_pat') }); // also ends demo mode
+      } else {
+        if (!confirm('Clear the demo data from this browser?')) { exit.disabled = false; return; }
+        clearAllCsvs();
+      }
+    } catch (err) {
+      alert(`Couldn't load your data from GitHub: ${err.message}`);
+      exit.disabled = false;
+      return;
+    }
+    location.reload();
+  });
+  btn.after(exit);
 }
 
 // Sync button (shown once a GitHub source is saved). Shows the sync state:
@@ -778,7 +807,7 @@ function wireRefreshButton() {
     btn.disabled = true;
     btn.classList.add('refreshing'); // spins the icon (see styles.css)
     try {
-      if (pendingCount()) {
+      if (pendingCount() && !isDemoMode()) {
         const res = await pushOutbox();
         const warn = [res.missing.length ? `${res.missing.length} recategorized payment${res.missing.length === 1 ? ' was' : 's were'} not found on GitHub (changed elsewhere) and left as is.` : '', res.catNote].filter(Boolean);
         if (warn.length) alert(`Pushed ${res.pushed} payment change${res.pushed === 1 ? '' : 's'} to GitHub.\n\n${warn.join('\n')}`);
