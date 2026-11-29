@@ -25,7 +25,7 @@ No linter. `console.assert` calls in `app.js:main` warn in the browser console w
 
 ## Versioning (always)
 
-After every completed, committed task: bump `package.json` `version` (semver — patch for fixes/tweaks, minor for new features), add the change to `CHANGELOG.md` — **one entry per day**, not per version: if today's heading exists (`# DD.MM.YYYY (vFIRST – vLAST)`), add the bullets to the top of it and update its version range; otherwise start a new dated heading at the top, run `npm install --package-lock-only` so `package-lock.json` matches, and report the new version to the user (in summaries give the version number, not commit IDs). Every version's changes must be in the changelog — the version next to the title links to `CHANGELOG.md` on GitHub (main branch, new tab). The version is shown next to the FinTool title (`__APP_VERSION__`, injected by `vite.config.js`).
+After every completed, committed task: bump `package.json` `version` (semver — patch for fixes/tweaks, minor for new features), add the change to `CHANGELOG.md` — **one entry per day**, not per version: if today's heading exists (`# DD.MM.YYYY (vFIRST – vLAST)`), add the bullets to the top of it and update its version range; otherwise start a new dated heading at the top. Every bullet starts with its version: `- **v0.31.0** · …`, run `npm install --package-lock-only` so `package-lock.json` matches, and report the new version to the user (in summaries give the version number, not commit IDs). Every version's changes must be in the changelog — the version next to the title links to `CHANGELOG.md` on GitHub (main branch, new tab). The version is shown next to the FinTool title (`__APP_VERSION__`, injected by `vite.config.js`).
 
 ## Architecture
 
