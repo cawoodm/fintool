@@ -53,7 +53,7 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
         if (key === 'category') subList.replaceChildren(...[...(categories.get(v.category.trim()) || [])].sort().map(x => h('option', { value: x })));
       } }));
 
-  const push = h('input', { type: 'checkbox', checked: hasGithub, disabled: !hasGithub });
+  const push = h('input', { type: 'checkbox', checked: hasGithub && !!getItem('github_pat'), disabled: !hasGithub });
   const saveBtn = h('button', { type: 'button', className: del ? 'btn-primary btn-danger' : 'btn-primary', textContent: del ? 'Delete' : 'Save' });
   const close = () => { modal?.remove(); modal = null; };
 

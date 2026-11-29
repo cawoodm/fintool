@@ -94,8 +94,11 @@ export function startAutoSync({ onChange = () => {}, onError = () => {}, onOk = 
 
   async function tick(force = false) {
     if (running || document.hidden) return;
-    if (!force && Date.now() - lastRun < intervalMs - 1000) return;
     const pat = cleanToken(getItem('github_pat'));
+    // Without a token (public repo) GitHub allows only 60 requests an hour: check every
+    // 10 minutes instead of every minute.
+    const every = pat ? intervalMs : intervalMs * 10;
+    if (!force && Date.now() - lastRun < every - 1000) return;
     if (pausedToken !== null && pat === pausedToken) return;
     pausedToken = null;
     running = true;

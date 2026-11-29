@@ -1,16 +1,15 @@
 // Regenerate the wiki screenshots: the built app (npx vite preview --port 4173) with the
 // anonymized demo data and a simulated GitHub (nothing is read from or written to GitHub).
 //
-//   npx vite build && (npx vite preview --port 4173 &) && node docs/wiki/tools/screenshots.cjs <demo data dir>
+//   npx vite build && (npx vite preview --port 4173 &) && node docs/wiki/tools/screenshots.cjs [demo data dir]
 //
-// <demo data dir> holds payments.csv, income.csv, categories.csv, mappings.csv (the
-// anonymized demo copy — never real data). Import examples use the synthetic test fixtures.
+// The data dir defaults to demo/ (the anonymized demo data in this repo — never real data).
+// Import examples use the synthetic test fixtures.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const DATA = process.argv[2];
-if (!DATA) { console.error('usage: node screenshots.cjs <demo data dir>'); process.exit(1); }
+const DATA = process.argv[2] || path.join(__dirname, '..', '..', '..', 'demo');
 const OUT = path.join(__dirname, '..', 'img');
 fs.mkdirSync(OUT, { recursive: true });
 const URL = 'http://localhost:4173/';

@@ -1111,7 +1111,7 @@ function setMode(mode) {
 // rows currently visible in the Payments table) to change their categories.
 export async function openRecategorize(payments) {
   if (!modal) build();
-  $.push.checked = !!ghLoc();
+  $.push.checked = !!ghLoc() && !!getItem('github_pat'); // saving to GitHub needs a token
   if (state.mode === 'import' && state.rows.length &&
       !confirm(`Discard the ${state.rows.length} unsaved imported transaction${state.rows.length === 1 ? '' : 's'} and recategorize instead?`)) return;
   if (payments.length > 500 && !confirm(`Recategorize ${payments.length} payments? Narrow the table with filters to work on fewer at a time.`)) return;
@@ -1290,7 +1290,7 @@ function open() {
     setStatus('');
     renderRows();
   }
-  $.push.checked = !!ghLoc();
+  $.push.checked = !!ghLoc() && !!getItem('github_pat'); // saving to GitHub needs a token
   modal.removeAttribute('hidden');
   if (!ghLoc()) setStatus('No GitHub folder configured (Import → GitHub) — needed to save.', 'err');
   updateSummary();

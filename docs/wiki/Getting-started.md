@@ -18,7 +18,8 @@ See [Data files](Data-files.md) for the columns.
 Click **Import** (arrow into a tray) in the header and enter
 
 - the folder URL, e.g. `https://github.com/you/my-data/tree/main/fintool/data`
-- a GitHub **token** (fine-grained, *Contents: read & write* on that repository)
+- a GitHub **token** (fine-grained, *Contents: read & write* on that repository) — not needed
+  to read a public repository, but required to save
 
 FinTool loads the files and from then on [syncs](Sync.md) them every minute. The ✕ next
 to the token field clears it.
@@ -27,7 +28,10 @@ No GitHub? Drag the CSV files onto the window instead — they are then kept in 
 
 ## 3. Try it with demo data
 
-The flask button loads example data so you can explore without your own files.
+- The flask button loads a small six-month example.
+- For the full demo (the data in this guide's screenshots), use Import → GitHub with
+  `https://github.com/cawoodm/fintool/tree/main/demo` and **no token** — it's public.
+  Without a token FinTool can read but not save.
 
 ## Share link — set up another device
 

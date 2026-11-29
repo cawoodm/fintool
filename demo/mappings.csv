@@ -1,0 +1,90 @@
+match,category,subcategory
+Airline*,Holiday,Flight
+Apotheke*,Medical,
+App Store,Extra,Apps
+Autoestrada*,Holiday,Tolls
+Autohaus*,Vehicles,Car
+Autopista*,Holiday,Tolls
+Autoroute*,Holiday,Tolls
+Bahn Abo Mia,Mia,Transport
+Bike Share City,Vehicles,Transport
+BioHof*,Food,Groceries
+Boulangerie*,Holiday,Food
+Bowling*,Extra,Entertainment
+Burger*,Food,Out
+Bäckerei*,Food,
+Café Morgenrot,Food,Out
+Camping*,Holiday,Camping
+Cinema*,Extra,Social
+City Parking AG,Vehicles,Parking
+Discount*,Food,Groceries
+Dorfladen*,Food,Groceries
+Drogerie*,Medical,
+Energie*,Vehicles,Petrol
+Ferienwohnung*,Holiday,Accommodation
+Ferry*,Holiday,
+FuelStop*,Vehicles,Petrol
+Garage*,Vehicles,Maintenance
+Gasolinera*,Holiday,Petrol
+Gasthof*,Food,Out
+Geschenkboutique*,Extra,Gifts
+Grossmarkt*,Food,Groceries
+Hausverwaltung*,Flat,Rent
+Hilfswerk*,Extra,Charity
+Hobby*,Extra,
+Hofladen*,Food,
+Hotel*,Holiday,Accommodation
+Kanzlei*,Other,Legal
+Kebab*,Food,Out
+Kiosk*,Food,
+Kontoführung*,Other,Bank Fees
+Krankenkasse*,Medical,Insurance
+Kreditkarte*,CC,
+Käserei*,Food,
+Lohn Beispiel AG,Salary,
+Mensa*,Mia,Food
+Metzgerei*,Food,
+Mobile*,Mia,Phone
+ModeHaus*,Other,Clothes
+Moto Shop Muster,Vehicles,Motorbike
+Motorfahrzeugversicherung*,Vehicles,Insurance
+Musikhaus*,Extra,Music
+Möbelhaus*,Flat,Furniture
+NetCom*,Flat,Internet
+Ordnungsbusse*,Vehicles,Fines
+ParkApp*,Vehicles,Parking
+Parkhaus*,Vehicles,Parking
+Parking*,Holiday,Parking
+Parkuhr*,Vehicles,Parking
+Physio*,Medical,Physio
+Pizzeria*,Food,Out
+Praxis*,Medical,Therapy
+Quartierladen*,Food,Groceries
+Reifen*,Vehicles,Maintenance
+Schuhhaus*,Other,Clothes
+Schulmaterial*,Mia,School
+Social*,Extra,Social
+Souvenir*,Holiday,
+Stadtwerke*,Flat,Electric
+Station*,Holiday,Petrol
+Steueramt*,Tax,
+Strassenverkehrsamt*,Vehicles,Tax
+StreamFlix*,Extra,Streaming
+StreamTunes*,Extra,Music
+Studentenzimmer*,Lea,Rent
+Supermercado*,Holiday,Food
+Sushi*,Food,Out
+Säule*,Pension,Säule 3a
+TV Plus Abo,Extra,TV
+Tankstelle*,Vehicles,Petrol
+Tanzschule*,Extra,Dancing
+Taschengeld*,Lea,Allowance
+Thai Corner,Food,Out
+Ticketshop*,Extra,Events
+Tierarztpraxis*,Other,Dogs
+Tierbedarf*,Other,Dogs
+Universität*,Lea,Studies
+Vehicles*,Vehicles,
+Vorsorgestiftung*,Pension,Pension fund
+Zahnarztpraxis*,Medical,Dentist
+Übertrag*,Transfer,
