@@ -104,6 +104,8 @@ function renderIncomeTab() {
   const badge = document.getElementById('badge-income');
   state.tables.income = renderTable(document.getElementById('table-income'), filtered, columns, {
     persistKey: 'income',
+    sortKey: 'month', // newest month first unless the user picked another sort
+    sortDir: 'desc',
     onUpdate: visible => { badge.textContent = `${visible.length} / ${state.income.length} rows`; },
   });
   applySavedSearch('income');
