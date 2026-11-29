@@ -373,3 +373,25 @@ export async function appendCsvLine(loc, pat, file, line, { check, message } = {
   }
   throw lastErr || new GithubError('Gave up after repeated conflicts.', { kind: 'conflict' });
 }
+
+// Rewrite `<data folder>/<file>` on GitHub as transform(latestText) → newText, with a
+// fresh read and SHA-guarded PUT, retrying on conflict. Returns { text, changed }.
+// Used to keep categories.csv in step after payments.csv changed.
+export async function updateRepoCsv(loc, pat, file, transform, { message } = {}) {
+  const path = loc.path ? `${loc.path}/${file}` : file;
+  let lastErr;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const cur = await getRepoFile(loc, path, pat);
+    if (!cur) throw new GithubError(`${path} not found on ${loc.branch}.`, { kind: 'notfound' });
+    const text = transform(cur.text);
+    if (text === cur.text) return { text, changed: false, path };
+    try {
+      const json = await putRepoFile(loc, path, pat, { text, sha: cur.sha, message: message || `Update ${file}` });
+      return { text, changed: true, commitUrl: json?.commit?.html_url || null, path };
+    } catch (e) {
+      if (e.kind === 'conflict' || e.kind === 'network') { lastErr = e; continue; }
+      throw e;
+    }
+  }
+  throw lastErr || new GithubError('Gave up after repeated conflicts.', { kind: 'conflict' });
+}

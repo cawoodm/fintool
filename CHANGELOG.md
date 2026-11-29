@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.18.0)
+
+- Saving a screenshot import now also updates categories.csv on GitHub: every month that got new payments is recomputed from payments.csv (each category = sum of its payments, unknown categories → Unclassified, % recalculated, Total row = sum, Net Income from income.csv and their difference). Notes in Diff/Reason and the per-category Income value are kept; other months are untouched. Note: this replaces manual adjustments in a recomputed month
+
 # 29.11.2026 (v0.17.1)
 
 - Click the version next to the FinTool title to see this changelog in the app

@@ -10,7 +10,8 @@ import { parseScreenshot, isoDate } from './ccparser.js';
 import {
   parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu,
 } from './paymentrows.js';
-import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath } from './github.js';
+import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv } from './github.js';
+import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -536,12 +537,29 @@ async function save() {
     setItem('payments.csv', res.text);
     setItem('screenshot_source', source);
     state.rows = [];
+
+    // Keep categories.csv in step: recompute the months that got new payments.
+    const months = [...new Set(records.map(r => r.Date.split('.').reverse().slice(0, 2).join('-')))];
+    let catNote = '';
+    try {
+      setStatus('Updating categories.csv…');
+      const allPayments = parsePayments(res.text);
+      const income = netIncomeByMonth(getItem('income.csv'));
+      const cat = await updateRepoCsv(loc, pat, 'categories.csv',
+        text => recomputeCategories(text, allPayments, months, income).text,
+        { message: `Recompute categories for ${months.join(', ')} from payments.csv` });
+      setItem('categories.csv', cat.text);
+      catNote = cat.changed ? ` categories.csv recomputed for ${months.join(', ')}.` : ' categories.csv already up to date.';
+    } catch (e) {
+      catNote = ` ⚠ categories.csv was not updated: ${e.message.split('\n')[0]}`;
+    }
+
     $.status.className = 'cc-status ok';
-    $.status.replaceChildren(...[`✓ Added ${res.added} transaction${res.added === 1 ? '' : 's'} to payments.csv. `,
+    $.status.replaceChildren(...[`✓ Added ${res.added} transaction${res.added === 1 ? '' : 's'} to payments.csv.${catNote} `,
       res.commitUrl ? el('a', { href: res.commitUrl, target: '_blank', rel: 'noopener', textContent: 'View commit' }) : null,
       res.size > 800_000 ? ' ⚠ payments.csv is approaching the 1 MB Contents API limit.' : null,
       ' Reloading…'].filter(Boolean));
-    setTimeout(() => location.reload(), 1200);
+    setTimeout(() => location.reload(), catNote.includes('⚠') ? 6000 : 1500);
   } catch (e) {
     setStatus(`${e.message} Your transactions are kept — fix and retry.`, 'err');
     if (e.kind === 'review') { await loadGithubExisting(); renderRows(); }
