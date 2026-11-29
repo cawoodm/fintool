@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.17.0)
+
+- Payments table: the Source, Category and SubCategory column filters are drop-downs of the values in the table (plus "(none)"), with "Other…" to type free text; saved across sessions like the other filters
+- Income tab: "+ Add income" adds a month to income.csv (on GitHub, or locally without a GitHub folder). Pensum/Wage are carried over, Expenses comes from categories.csv's Total, Profit/loss and Balance Diff are calculated; an existing month is refused
+- Phones: header month pickers no longer cut off ("December 2(")
+
 # 29.11.2026 (v0.16.2)
 
 - Charts fill a fixed-height box (340px, 280px on tablets/phones) instead of keeping a 2:1 aspect ratio — on iPad the "spend per month" bars were squeezed into a thin strip

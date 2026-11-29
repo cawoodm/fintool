@@ -5,6 +5,7 @@ import { initChat, noteContextChange, recomputeCostPreview } from './chat.js';
 import { initImporter, loadDemoData, importFromGithub } from './importer.js';
 import { initScreenshotImporter } from './screenshot.js';
 import { startAutoSync } from './sync.js';
+import { openIncomeDialog } from './income.js';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue } from './share.js';
 import { isRejectedToken, tokenFingerprint } from './github.js';
@@ -226,12 +227,12 @@ function renderCategoriesTab() {
 
 function renderPaymentsTab() {
   const columns = [
-    { key: 'source', label: 'Source', type: 'string' },
+    { key: 'source', label: 'Source', type: 'string', filterSelect: true },
     { key: 'date', label: 'Date', type: 'date' },
     { key: 'text', label: 'Text', type: 'string', cardTitle: true },
     { key: 'amount', label: 'Amount', type: 'number', decimals: 2, colorPositive: true },
-    { key: 'category', label: 'Category', type: 'string' },
-    { key: 'subCategory', label: 'SubCategory', type: 'string' },
+    { key: 'category', label: 'Category', type: 'string', filterSelect: true },
+    { key: 'subCategory', label: 'SubCategory', type: 'string', filterSelect: true },
     { key: 'notes', label: 'Notes', type: 'string' },
     { key: 'balance', label: 'Balance', type: 'number', decimals: 2 },
   ];
@@ -807,6 +808,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireShareButton();
   wireRefreshButton();
   initScreenshotImporter();
+  document.getElementById('btn-add-income')?.addEventListener('click', () =>
+    openIncomeDialog({ income: state.income, categories: state.categories }));
   await main(open);
   // Background job: check GitHub for new data every minute while the app is open.
   startAutoSync({

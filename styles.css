@@ -104,6 +104,11 @@ table.data th:hover { background: var(--accent-light); }
 table.data th .sort { color: var(--accent); margin-left: 4px; }
 table.data tr.filterrow th { padding: 4px 6px; cursor: default; }
 table.data tr.filterrow th:hover { background: transparent; }
+table.data tr.filterrow select { width: 100%; padding: 3px 4px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); }
+.filter-combo { display: flex; gap: 2px; }
+.filter-combo [hidden] { display: none; }
+.filter-combo input { flex: 1 1 auto; min-width: 0; }
+.filter-back { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--muted); cursor: pointer; font: inherit; }
 table.data tr.filterrow input { width: 100%; padding: 3px 6px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); }
 table.data tbody tr:hover { background: var(--accent-light); }
 td.neg { color: var(--neg); }
@@ -415,6 +420,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   /* iOS Safari zooms into any focused field under 16px and stays zoomed, cutting off
      the right side of the page. 16px fields avoid the trigger. */
   input, select, textarea { font-size: 16px !important; }
+  /* …which makes the fixed-width month pickers too narrow: let them size to fit. */
+  input.date-range { width: auto; min-width: 0; flex: 1 1 150px; }
 
   main { padding: 12px; }
 
@@ -512,3 +519,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.err { background: var(--neg); }
+
+/* Add income dialog */
+.inc-dialog { width: 560px; }
+.inc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.inc-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.inc-actions button { min-height: 40px; }
+#btn-add-income { margin-left: auto; }

@@ -20,6 +20,11 @@ function rowMatchesGlobal(row, columns, q) {
   });
 }
 
+// Column filter values starting with EXACT come from a drop-down (exact match);
+// anything else is typed text (case-insensitive "contains").
+const EXACT = '\u0001';
+const OTHER = '\u0002other';
+
 function rowMatchesColFilters(row, columns, filters) {
   for (const c of columns) {
     const f = filters[c.key];
@@ -37,6 +42,9 @@ function rowMatchesColFilters(row, columns, filters) {
       if (op === '<' && !(nv < target)) return false;
       if (op === '>=' && !(nv >= target)) return false;
       if (op === '<=' && !(nv <= target)) return false;
+    } else if (f.startsWith(EXACT)) {
+      // Picked from a drop-down: exact match ("" = rows where the field is empty).
+      if (String(v ?? '') !== f.slice(EXACT.length)) return false;
     } else {
       if (v === null || v === undefined) return false;
       if (!String(v).toLowerCase().includes(f.toLowerCase())) return false;
@@ -93,13 +101,51 @@ export function renderTable(container, rows, columns, opts = {}) {
     inp.name = `filter-${c.key}`;
     inp.setAttribute('aria-label', `Filter ${c.label}`);
     inp.placeholder = c.type === 'number' ? '>100, <50, =0' : 'filter…';
-    inp.value = colFilters[c.key] || '';
     inp.addEventListener('input', () => {
       colFilters[c.key] = inp.value;
       persist();
       refresh();
     });
-    fth.appendChild(inp);
+    if (!c.filterSelect) {
+      inp.value = colFilters[c.key] || '';
+      fth.appendChild(inp);
+    } else {
+      // Drop-down of the column's values + "(none)" + "Other…" (switches to the text box).
+      const sel = document.createElement('select');
+      sel.name = `filter-${c.key}`;
+      sel.setAttribute('aria-label', `Filter ${c.label}`);
+      const vals = [...new Set(rows.map(r => r[c.key]).filter(v => v !== null && v !== undefined && v !== ''))]
+        .map(String).sort((a, b) => a.localeCompare(b));
+      const hasEmpty = rows.some(r => r[c.key] === null || r[c.key] === undefined || r[c.key] === '');
+      sel.append(new Option('All', ''));
+      vals.forEach(v => sel.append(new Option(v, EXACT + v)));
+      if (hasEmpty) sel.append(new Option('(none)', EXACT));
+      sel.append(new Option('Other…', OTHER));
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'filter-back';
+      back.textContent = '▾';
+      back.title = 'Back to the list';
+      back.setAttribute('aria-label', `${c.label} filter: back to the list`);
+      const wrap = document.createElement('span');
+      wrap.className = 'filter-combo';
+      wrap.append(sel, inp, back);
+      const showText = text => { sel.hidden = true; inp.hidden = false; back.hidden = false; inp.value = text; };
+      const showList = value => { sel.hidden = false; inp.hidden = true; back.hidden = true; sel.value = value; };
+      const saved = colFilters[c.key] || '';
+      if (!saved) showList('');
+      else if (saved.startsWith(EXACT) && [...sel.options].some(o => o.value === saved)) showList(saved);
+      else if (saved.startsWith(EXACT)) { delete colFilters[c.key]; showList(''); } // value no longer present
+      else showText(saved);
+      sel.addEventListener('change', () => {
+        if (sel.value === OTHER) { showText(''); colFilters[c.key] = ''; inp.focus(); }
+        else colFilters[c.key] = sel.value;
+        persist();
+        refresh();
+      });
+      back.addEventListener('click', () => { showList(''); colFilters[c.key] = ''; persist(); refresh(); sel.focus(); });
+      fth.appendChild(wrap);
+    }
     filterRow.appendChild(fth);
   });
   thead.appendChild(headerRow);

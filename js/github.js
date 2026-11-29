@@ -342,3 +342,34 @@ export async function testToken(url, pat) {
   }
   return lines.join('\n');
 }
+
+// Append one already-serialised CSV line to `<data folder>/<file>` on GitHub, with
+// the same guarantees as appendPayments: fresh read, raw-text append (BOM/CRLF kept),
+// SHA-guarded PUT, refetch + retry on conflict, lost-response check.
+// `check(text)` runs against the latest file before each attempt and may throw
+// (e.g. "a row for that month already exists").
+export async function appendCsvLine(loc, pat, file, line, { check, message } = {}) {
+  const path = loc.path ? `${loc.path}/${file}` : file;
+  let lastErr;
+  let pending = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const cur = await getRepoFile(loc, path, pat);
+    if (!cur) throw new GithubError(`${path} not found on ${loc.branch}.`, { kind: 'notfound' });
+    if (pending && cur.text.endsWith(pending)) return { text: cur.text, commitUrl: null, path };
+    pending = null;
+    if (check) check(cur.text);
+    const eol = /\r\n/.test(cur.text) ? '\r\n' : '\n';
+    const base = /\r?\n$/.test(cur.text) ? cur.text : cur.text + eol;
+    const block = line + eol;
+    const text = base + block;
+    try {
+      const json = await putRepoFile(loc, path, pat, { text, sha: cur.sha, message: message || `Add a row to ${file}` });
+      return { text, commitUrl: json?.commit?.html_url || null, path };
+    } catch (e) {
+      if (e.kind === 'conflict') { lastErr = e; continue; }
+      if (e.kind === 'network') { lastErr = e; pending = block; continue; }
+      throw e;
+    }
+  }
+  throw lastErr || new GithubError('Gave up after repeated conflicts.', { kind: 'conflict' });
+}
