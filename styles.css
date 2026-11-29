@@ -91,9 +91,11 @@ main { padding: 18px; max-width: 1600px; margin: 0 auto; }
 .toolbar input.global-search { min-width: 220px; }
 .badge { background: var(--accent-light); color: var(--accent); padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 
-.table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: auto; max-height: 70vh; }
+.table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+/* Tables scroll with the page (no inner scroll bars); the header row sticks below the
+   sticky topbar (--topbar-h is measured in app.js). */
 table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.data thead { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+table.data thead { position: sticky; top: var(--topbar-h, 0px); background: var(--panel); z-index: 5; }
 table.data th, table.data td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; white-space: nowrap; }
 table.data th.num, table.data td.num { text-align: right; font-family: var(--mono); }
 /* Text column fills the leftover width and wraps, instead of forcing the table
@@ -104,7 +106,7 @@ table.data th:hover { background: var(--accent-light); }
 table.data th .sort { color: var(--accent); margin-left: 4px; }
 table.data tr.filterrow th { padding: 4px 6px; cursor: default; }
 table.data tr.filterrow th:hover { background: transparent; }
-table.data tr.filterrow select { width: 100%; padding: 3px 4px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); }
+table.data tr.filterrow select { width: 100%; min-width: 78px; padding: 3px 4px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); }
 .filter-combo { display: flex; gap: 2px; }
 .filter-combo [hidden] { display: none; }
 .filter-combo input { flex: 1 1 auto; min-width: 0; }
@@ -499,7 +501,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
          hidden (the toolbar search still filters every column). --- */
   .table-wrap { max-height: none; overflow: visible; background: transparent; border: none; }
   table.data, table.data tbody, table.data tr, table.data td { display: block; }
-  table.data thead { display: block; position: sticky; top: 0; background: var(--bg); padding-bottom: 8px; }
+  table.data thead { display: block; position: sticky; top: var(--topbar-h, 0px); background: var(--bg); padding-bottom: 8px; }
   table.data thead tr:first-child { display: flex; flex-wrap: wrap; gap: 6px; }
   table.data thead th {
     display: inline-flex; align-items: center; padding: 6px 10px; font-size: 12px;

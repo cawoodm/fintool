@@ -1,5 +1,11 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.30.0)
+
+- Income, Categories and Payments tables no longer have their own scroll bar: they scroll with the page, and the column headers (with the filters) stay visible just below the top bar
+- Drop-down column filters start with two special options: "(All)" and "(Blanks)" (rows where that column is empty)
+- New drop-down filters for Month and Category on the Categories table and Month on the Income table; the Payments "Source" filter above the table now also says "(All)"
+
 # 29.11.2026 (v0.29.0)
 
 - Payments tab: "Recategorize" is now "Edit / recategorize" — the dialog works like the import dialog: date, text, amount, category, subcategory and notes can all be changed for every payment shown

@@ -92,7 +92,7 @@ function renderOverview() {
 
 function renderIncomeTab() {
   const columns = [
-    { key: 'month', label: 'Month', type: 'string' },
+    { key: 'month', label: 'Month', type: 'string', filterSelect: true },
     { key: 'pensum', label: 'Pensum', type: 'string' },
     { key: 'wage', label: 'Wage', type: 'number', decimals: 2 },
     { key: 'netIncome', label: 'Net Income', type: 'number', decimals: 2 },
@@ -163,8 +163,8 @@ function renderCategoriesTab() {
   );
 
   const columns = [
-    { key: 'month', label: 'Month', type: 'string' },
-    { key: 'category', label: 'Category', type: 'string' },
+    { key: 'month', label: 'Month', type: 'string', filterSelect: true },
+    { key: 'category', label: 'Category', type: 'string', filterSelect: true },
     { key: 'subCategory', label: 'SubCategory', type: 'string' },
     { key: 'expenses', label: 'Expenses', type: 'number', decimals: 0 },
     { key: 'pct', label: '%', type: 'number', decimals: 0, format: v => v === null ? '' : `${Math.round(v * 100)}%` },
@@ -249,7 +249,7 @@ function renderPaymentsTab() {
 
   const srcSel = document.getElementById('pay-source');
   // Reset and repopulate (handles re-renders after Date Range changes)
-  srcSel.innerHTML = '<option value="">All</option>';
+  srcSel.innerHTML = '<option value="">(All)</option>';
   const sources = [...new Set(filtered.map(p => p.source).filter(Boolean))].sort();
   sources.forEach(s => srcSel.appendChild(new Option(s, s)));
 
@@ -914,6 +914,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireDemoButton();
   wireShareButton();
   wireRefreshButton();
+  // Table headers stick below the sticky topbar: keep its height in a CSS variable.
+  const topbar = document.querySelector('.topbar');
+  if (topbar) {
+    const setTopbarH = () => document.documentElement.style.setProperty('--topbar-h', `${topbar.offsetHeight}px`);
+    setTopbarH();
+    if ('ResizeObserver' in window) new ResizeObserver(setTopbarH).observe(topbar);
+    else window.addEventListener('resize', setTopbarH);
+  }
   initScreenshotImporter();
   // Recategorize exactly what the Payments table currently shows (all filters applied).
   document.getElementById('btn-recategorize')?.addEventListener('click', () => {

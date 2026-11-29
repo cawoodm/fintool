@@ -122,16 +122,15 @@ export function renderTable(container, rows, columns, opts = {}) {
       inp.value = colFilters[c.key] || '';
       fth.appendChild(inp);
     } else {
-      // Drop-down of the column's values + "(none)" + "Other…" (switches to the text box).
+      // Drop-down: "(All)", "(Blanks)", the column's values, "Other…" (switches to the text box).
       const sel = document.createElement('select');
       sel.name = `filter-${c.key}`;
       sel.setAttribute('aria-label', `Filter ${c.label}`);
       const vals = [...new Set(rows.map(r => r[c.key]).filter(v => v !== null && v !== undefined && v !== ''))]
         .map(String).sort((a, b) => a.localeCompare(b));
-      const hasEmpty = rows.some(r => r[c.key] === null || r[c.key] === undefined || r[c.key] === '');
-      sel.append(new Option('All', ''));
+      sel.append(new Option('(All)', ''));
+      sel.append(new Option('(Blanks)', EXACT));
       vals.forEach(v => sel.append(new Option(v, EXACT + v)));
-      if (hasEmpty) sel.append(new Option('(none)', EXACT));
       sel.append(new Option('Other…', OTHER));
       const back = document.createElement('button');
       back.type = 'button';
