@@ -81,7 +81,7 @@ Only the saved CSV rows go to GitHub — never the image or OCR text. The Tesser
 
 ### Recategorize
 
-The **Recategorize** button on the Payments tab opens the import dialog with exactly the payments the table currently shows (search, Source, column and header filters all apply). Only Category and SubCategory can be changed — one by one, with *Set all empty categories to*, or with **Apply mappings** (rules from `mappings.csv`). Saving rewrites just those two fields of the changed rows in `payments.csv` on GitHub (everything else stays byte-for-byte) and recomputes `categories.csv` for the affected months.
+The **Edit / recategorize** button on the Payments tab opens the import dialog with exactly the payments the table currently shows (search, Source, column and header filters all apply). Every field can be edited, the trash icon marks a payment for deletion, and categories can also be set in bulk (*Set all …*) or with **Apply mappings** (rules from `mappings.csv`). Saving rewrites just those two fields of the changed rows in `payments.csv` on GitHub (everything else stays byte-for-byte) and recomputes `categories.csv` for the affected months.
 
 ### Auto-sync
 

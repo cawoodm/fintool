@@ -1,5 +1,12 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.29.0)
+
+- Payments tab: "Recategorize" is now "Edit / recategorize" — the dialog works like the import dialog: date, text, amount, category, subcategory and notes can all be changed for every payment shown
+- The trash icon marks a payment for deletion (struck through, "Will be deleted"); click the undo icon to keep it. Nothing changes until you Save
+- Each changed payment shows what changed ("Amount: 115.96 → 11.11"); invalid values block saving
+- Saving honours "Push to GitHub" like everywhere else (one commit, categories.csv recomputed for the affected months). Payments whose only change is the category still get just those two fields rewritten
+
 # 29.11.2026 (v0.28.0)
 
 - Payments table: click a row to select it — a pencil and a trash icon appear on it (click the row again to unselect)

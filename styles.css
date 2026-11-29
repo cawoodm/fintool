@@ -643,3 +643,8 @@ table.data th.col-actions, table.data td.col-actions { width: 76px; min-width: 7
   table.data td.col-actions:empty { display: none; }
   table.data td.col-actions::before { content: none; }
 }
+
+/* Edit mode of the import dialog: payment marked for deletion */
+.cc-row-deleted { opacity: 0.6; border-color: var(--neg); }
+.cc-row-deleted .cc-grid input { text-decoration: line-through; }
+.cc-del.active { color: var(--neg); border-color: var(--neg); }

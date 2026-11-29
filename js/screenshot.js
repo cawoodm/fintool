@@ -8,14 +8,13 @@
 import { getItem, setItem } from './storage.js';
 import { parseScreenshot, isoDate, transactionText } from './ccparser.js';
 import {
-  parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu, euToIso,
+  parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu, euToIso, validIsoDate,
 } from './paymentrows.js';
 import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
 import { parseMappings, matchCategory, addMappingRule, wildcardToRegExp } from './mappings.js';
-import { applyRecategorization } from './recategorize.js';
-import { addToOutbox, replayOutbox, recomputeLocalCategories } from './outbox.js';
+import { addToOutbox, replayOutbox, recomputeLocalCategories, pushOutbox, pendingCount } from './outbox.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -52,6 +51,7 @@ const svg = (paths) => {
 };
 const WAND = ['m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72', 'm14 7 3 3', 'M5 6v4', 'M19 14v4', 'M10 2v2', 'M7 8H3', 'M21 16h-4', 'M11 3H9'];
 const SEARCH = ['M21 21l-4.34-4.34', 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z'];
+const UNDO = ['M3 7v6h6', 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'];
 const TRASH = ['M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6', 'M10 11v6', 'M14 11v6'];
 
 const today = () => isoDate(new Date());
@@ -423,7 +423,24 @@ function fmtAmount(a) {
 }
 
 // Recategorize mode: has this row's category/subcategory been changed?
-const isChanged = r => r.payment && (canonicalCategory(r.category) !== r.origCategory || canonicalSub(r.category, r.subcategory) !== r.origSub);
+// Edit mode (existing payments): what differs from the payment as loaded.
+const normT = s => String(s ?? '').trim().replace(/\s+/g, ' ');
+function changedFields(r) {
+  if (!r.payment) return [];
+  const p = r.payment;
+  const out = [];
+  if (r.date !== p.date) out.push(['Date', isoToEu(p.date), validIsoDate(r.date) ? isoToEu(r.date) : r.date]);
+  if (normT(r.text) !== normT(p.text)) out.push(['Text', p.text, normT(r.text)]);
+  if (toMinor(r.amount) !== Math.round(Number(p.amount) * 100)) out.push(['Amount', Number(p.amount).toFixed(2), r.amount]);
+  if (canonicalCategory(r.category) !== r.origCategory || canonicalSub(r.category, r.subcategory) !== r.origSub) {
+    out.push(['Category', [r.origCategory || '—', r.origSub].filter(Boolean).join(' / '), [canonicalCategory(r.category) || '—', r.subcategory].filter(Boolean).join(' / ')]);
+  }
+  if (normT(r.notes) !== normT(p.notes)) out.push(['Notes', p.notes || '—', normT(r.notes) || '—']);
+  return out;
+}
+const isChanged = r => !!r.payment && (!!r.deleted || changedFields(r).length > 0);
+// Only Category/SubCategory changed → rewrite just those two fields (minimal diff).
+const isCategoryOnly = r => !r.deleted && changedFields(r).every(([k]) => k === 'Category');
 
 // One "Possible duplicate" chip text for an existing payments.csv row.
 const dupText = p => {
@@ -443,10 +460,11 @@ function flagsFor() {
       if (self >= 0) others.splice(self, 1);
       for (const p of others.slice(0, 2)) f.push({ kind: 'dup', text: dupText(p) });
       if (others.length > 2) f.push({ kind: 'dup', text: `+${others.length - 2} more` });
-      if (isChanged(r)) {
-        const from = [r.origCategory || '—', r.origSub].filter(Boolean).join(' / ');
-        const to = [canonicalCategory(r.category) || '—', r.subcategory].filter(Boolean).join(' / ');
-        f.push({ kind: 'warn', text: `Changed: ${from} → ${to}` });
+      if (r.deleted) f.unshift({ kind: 'err', text: 'Will be deleted' });
+      else {
+        const errs = validateRow(r);
+        if (errs.length) f.unshift({ kind: 'err', text: errs.join(' · ') });
+        for (const [k, from, to] of changedFields(r)) f.push({ kind: 'warn', text: `${k}: ${from} → ${to}` });
       }
       if (r.mapped && r.category) f.push({ kind: 'info', text: `Category from mapping "${r.mapped}"` });
       if (r.payment?.source) f.push({ kind: 'info', text: `Source: ${r.payment.source}` });
@@ -680,9 +698,9 @@ function renderRowsNow() {
       for (const [i, b] of flagEls) renderFlags(b, all[i]);
       updateSummary();
     };
-    const ro = state.mode === 'recat'; // only Category/SubCategory are editable there
+    const edit = state.mode === 'recat'; // editing existing payments
     const input = (k, label, props = {}) => {
-      const field = el('input', { value: r[k] ?? '', autocomplete: 'off', readOnly: ro, ...props,
+      const field = el('input', { value: r[k] ?? '', autocomplete: 'off', disabled: !!r.deleted, ...props,
         oninput: e => { r[k] = e.target.value; refreshFlags(); },
         // A changed date moves the row to its place in the (ascending) order.
         onchange: k === 'date' ? () => renderRows() : null });
@@ -716,14 +734,19 @@ function renderRowsNow() {
       },
     });
     const cat = el('label', { class: 'cc-field cc-category' }, 'Category', catCombo.root);
-    return el('div', { class: 'cc-row', 'data-idx': String(idx) },
+    if (r.deleted) { catCombo.setDisabled(true); subCombo.setDisabled(true); }
+    return el('div', { class: `cc-row${r.deleted ? ' cc-row-deleted' : ''}`, 'data-idx': String(idx) },
       el('div', { class: 'cc-row-head' },
         el('span', { class: 'cc-num', textContent: `#${idx + 1}` }),
         flagBox,
         el('button', { type: 'button', class: 'cc-del cc-wand', title: 'New mapping rule from this transaction', 'aria-label': `New mapping rule from transaction ${idx + 1}`,
           onclick: () => openRuleDialog(r) }, svg(WAND)),
-        el('button', { type: 'button', class: 'cc-del', title: ro ? 'Leave this payment as it is (remove it from this list)' : 'Delete transaction', 'aria-label': ro ? `Remove payment ${idx + 1} from this list` : `Delete transaction ${idx + 1}`,
-          onclick: () => { state.rows.splice(idx, 1); renderRows(); } }, svg(TRASH))),
+        edit
+          ? el('button', { type: 'button', class: `cc-del${r.deleted ? ' active' : ''}`, 'aria-pressed': String(!!r.deleted),
+              title: r.deleted ? 'Keep this payment (undo delete)' : 'Delete this payment from payments.csv (on Save)', 'aria-label': r.deleted ? `Keep payment ${idx + 1}` : `Delete payment ${idx + 1}`,
+              onclick: () => { r.deleted = !r.deleted; renderRows(); } }, svg(r.deleted ? UNDO : TRASH))
+          : el('button', { type: 'button', class: 'cc-del', title: 'Delete transaction', 'aria-label': `Delete transaction ${idx + 1}`,
+              onclick: () => { state.rows.splice(idx, 1); renderRows(); } }, svg(TRASH))),
       el('div', { class: 'cc-grid' },
         input('date', 'Date', { type: 'date' }),
         input('text', 'Text'),
@@ -875,11 +898,14 @@ function updateSummary() {
   $.push.disabled = !loc0;
   if (!loc0) $.push.checked = false;
   if (state.mode === 'recat') {
-    const changed = state.rows.filter(isChanged).length;
+    const changed = state.rows.filter(r => isChanged(r) && !r.deleted).length;
+    const deleted = state.rows.filter(r => r.deleted).length;
+    const invalid = state.rows.filter(r => !r.deleted && isChanged(r) && validateRow(r).length).length;
     const loc = ghLoc();
     $.summary.textContent = `${state.rows.length} payment${state.rows.length === 1 ? '' : 's'} · ${changed} changed`
+      + (deleted ? ` · ${deleted} to delete` : '') + (invalid ? ` · ${invalid} need${invalid === 1 ? 's' : ''} fixing` : '')
       + (!loc ? ' (saved in this browser only — no GitHub folder configured)' : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)');
-    $.save.disabled = state.busy || !changed;
+    $.save.disabled = state.busy || !(changed + deleted) || !!invalid;
     return;
   }
   const total = state.rows.reduce((s, r) => s + (Number.isNaN(toMinor(r.amount)) ? 0 : toMinor(r.amount)), 0);
@@ -995,61 +1021,63 @@ function applyMappingsToAll() {
 }
 
 async function saveRecategorization() {
-  const changes = state.rows.filter(isChanged).map(r => ({ payment: r.payment, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }));
-  if (!changes.length) return;
+  const rows = state.rows.filter(isChanged);
+  if (!rows.length) return;
+  const bad = rows.findIndex(r => !r.deleted && validateRow(r).length);
+  if (bad >= 0) { setStatus(`Payment #${state.rows.indexOf(rows[bad]) + 1} needs fixing before saving.`, 'err'); return; }
   const loc = ghLoc();
   const push = pushing();
+  const recat = rows.filter(isCategoryOnly);
+  const edits = rows.filter(r => !isCategoryOnly(r));
+  const nDel = edits.filter(r => r.deleted).length;
+  const nEdit = rows.length - nDel;
+  const what = [nEdit && `change ${nEdit} payment${nEdit === 1 ? '' : 's'}`, nDel && `delete ${nDel} payment${nDel === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
   const where = push ? `${loc.owner}/${loc.repo}/${paymentsPath(loc)} on ${loc.branch}` : `payments.csv in this browser${loc ? ' (push later with the sync button in the header)' : ''}`;
-  if (!confirm(`Change the category of ${changes.length} payment${changes.length === 1 ? '' : 's'} in ${where}?`)) return;
+  if (!confirm(`${what[0].toUpperCase()}${what.slice(1)} in ${where}?`)) return;
+
+  // Months touched: where the payments were and where they move to.
+  const months = [...new Set(rows.flatMap(r => [r.payment.date, r.deleted ? null : r.date]).filter(Boolean).map(d => d.slice(0, 7)))].sort();
+  const plain = p => JSON.parse(JSON.stringify(p));
+  const ops = [];
+  if (recat.length) ops.push({ kind: 'recat', months,
+    changes: recat.map(r => ({ payment: plain(r.payment), category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) })),
+    label: `Recategorize ${recat.length} payment${recat.length === 1 ? '' : 's'}` });
+  if (edits.length) ops.push({ kind: 'edit', months,
+    changes: edits.map(r => ({ payment: plain(r.payment), values: r.deleted ? null : {
+      source: r.payment.source, date: r.date, text: r.text, amount: String(r.amount).trim(),
+      category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory), notes: r.notes || '' } })),
+    label: [nEdit - recat.length > 0 && `Edit ${nEdit - recat.length} payment${nEdit - recat.length === 1 ? '' : 's'}`, nDel && `delete ${nDel}`].filter(Boolean).join(', ') });
+
   state.busy = true;
   updateSummary();
-  let result;
-  const transform = text => { result = applyRecategorization(text, changes); return result.text; };
   try {
-    let paymentsText;
-    let commitUrl = null;
-    let catNote = '';
-    if (push) {
-      const pat = getItem('github_pat');
-      setStatus('Saving to GitHub…');
-      await checkWritableRepo(loc, pat);
-      const res = await updateRepoCsv(loc, pat, 'payments.csv', transform,
-        { message: `Recategorize ${changes.length} payment${changes.length === 1 ? '' : 's'}` });
-      paymentsText = res.text;
-      commitUrl = res.commitUrl;
-      if (result.months.length) {
+    // Local first (always), then queue / push.
+    const local = replayOutbox(getItem('payments.csv') || '', ops);
+    if (local.missing.length === rows.length) throw new Error('None of these payments were found in payments.csv (changed in the meantime?) — reload and try again.');
+    setItem('payments.csv', local.text);
+    recomputeLocalCategories(local.text, months);
+    let note = '';
+    if (loc) {
+      for (const op of ops) addToOutbox(op);
+      if (push) {
+        setStatus('Saving to GitHub…');
+        const others = pendingCount() - rows.length;
         try {
-          setStatus('Updating categories.csv…');
-          const all = parsePayments(paymentsText);
-          const cat = await updateRepoCsv(loc, pat, 'categories.csv',
-            t => recomputeCategories(t, all, result.months, netIncomeByMonth(getItem('income.csv'))).text,
-            { message: `Recompute categories for ${result.months.join(', ')} after recategorizing` });
-          setItem('categories.csv', cat.text);
-          catNote = cat.changed ? ` categories.csv recomputed for ${result.months.join(', ')}.` : '';
+          const res = await pushOutbox();
+          note = ` Pushed to GitHub${others > 0 ? ` (with ${others} other queued change${others === 1 ? '' : 's'})` : ''}.`;
+          if (res.missing.length) note += ` ⚠ ${res.missing.length} change${res.missing.length === 1 ? '' : 's'} didn't match GitHub's payments.csv (changed elsewhere) and ${res.missing.length === 1 ? 'was' : 'were'} skipped.`;
+          if (res.catNote) note += ` ⚠ ${res.catNote}`;
         } catch (e) {
-          catNote = ` ⚠ categories.csv was not updated: ${e.message.split('\n')[0]}`;
+          note = ` ⚠ Push failed (${String(e.message).split('\n')[0]}) — the changes are saved in this browser and queued; push with the sync button in the header.`;
         }
-      }
-    } else {
-      paymentsText = transform(getItem('payments.csv') || '');
-      recomputeLocalCategories(paymentsText, result.months);
-      // Queue for a later push (only the changes that applied locally).
-      if (loc && result.applied) {
-        const missed = new Set(result.missing);
-        const queued = changes.filter(c => !missed.has(c.payment));
-        addToOutbox({ kind: 'recat', changes: queued, months: result.months, label: `Recategorize ${queued.length} payment${queued.length === 1 ? '' : 's'}` });
-        catNote = ' Saved in this browser — push with the sync button in the header.';
-      }
+      } else note = ' Saved in this browser — push with the sync button in the header.';
     }
-    setItem('payments.csv', paymentsText);
-    const missing = result.missing.length ? ` ⚠ ${result.missing.length} payment${result.missing.length === 1 ? ' was' : 's were'} not found in the latest payments.csv (changed elsewhere?) and left as is.` : '';
-    $.status.className = `cc-status ${missing ? 'err' : 'ok'}`;
-    $.status.replaceChildren(...[`✓ Recategorized ${result.applied} payment${result.applied === 1 ? '' : 's'}.${catNote}${missing} `,
-      commitUrl ? el('a', { href: commitUrl, target: '_blank', rel: 'noopener', textContent: 'View commit' }) : null,
-      ' Reloading…'].filter(Boolean));
+    const missing = local.missing.length ? ` ⚠ ${local.missing.length} payment${local.missing.length === 1 ? ' was' : 's were'} not found in payments.csv and left as is.` : '';
+    const warn = /⚠/.test(note + missing);
+    setStatus(`✓ ${[nEdit && `${nEdit} changed`, nDel && `${nDel} deleted`].filter(Boolean).join(', ')}.${note}${missing} Reloading…`, warn ? 'err' : 'ok');
     state.rows = [];
     state.search = ''; if ($.search) $.search.value = '';
-    setTimeout(() => location.reload(), missing || catNote.includes('⚠') ? 6000 : 1500);
+    setTimeout(() => location.reload(), warn ? 6000 : 1500);
   } catch (e) {
     setStatus(`${e.message} Your changes are kept — fix and retry.`, 'err');
   } finally {
@@ -1062,7 +1090,7 @@ async function saveRecategorization() {
 function setMode(mode) {
   state.mode = mode;
   const recat = mode === 'recat';
-  $.title.textContent = recat ? `Recategorize ${state.rows.length} payment${state.rows.length === 1 ? '' : 's'}` : 'Import transactions';
+  $.title.textContent = recat ? `Edit ${state.rows.length} payment${state.rows.length === 1 ? '' : 's'}` : 'Import transactions';
   $.save.textContent = 'Save';
   $.addRow.hidden = recat;
   $.applyMappings.hidden = !recat;
@@ -1094,7 +1122,7 @@ export async function openRecategorize(payments) {
   setMode('recat');
   $.raw.replaceChildren();
   $.warn.hidden = true;
-  setStatus('Change Category / SubCategory — only changed payments are saved. "Apply mappings" fills them from mappings.csv.');
+  setStatus('Edit any field or delete payments (trash) — only changed payments are saved. "Apply mappings" fills categories from mappings.csv.');
   modal.removeAttribute('hidden');
   renderRows();
   // Fresh category lists (and mappings) from GitHub, then redraw with them.
@@ -1165,7 +1193,7 @@ function build() {
   const close = () => modal.setAttribute('hidden', '');
   const cancelImport = () => {
     const n = state.mode === 'recat' ? state.rows.filter(isChanged).length : state.rows.length;
-    if (n && !confirm(state.mode === 'recat' ? `Discard ${n} unsaved category change${n === 1 ? '' : 's'} and close?` : `Discard ${n} unsaved transaction${n === 1 ? '' : 's'} and close?`)) return;
+    if (n && !confirm(state.mode === 'recat' ? `Discard ${n} unsaved change${n === 1 ? '' : 's'} and close?` : `Discard ${n} unsaved transaction${n === 1 ? '' : 's'} and close?`)) return;
     if (state.busy) cancelOcr();
     for (const im of state.images) if (im.url) URL.revokeObjectURL(im.url);
     state.images = [];
@@ -1246,7 +1274,7 @@ function build() {
 function open() {
   if (!modal) build();
   if (state.mode === 'recat') {
-    if (state.rows.some(isChanged) && !confirm('Discard the unsaved category changes and import instead?')) return;
+    if (state.rows.some(isChanged) && !confirm('Discard the unsaved changes to these payments and import instead?')) return;
     state.rows = [];
     state.search = ''; if ($.search) $.search.value = '';
     setMode('import');
