@@ -8,9 +8,6 @@ import { readFileSync } from 'node:fs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'));
 
-// Copy examples/*.csv into dist/examples/ so loadDemoData() can fetch them at runtime
-// from `${BASE_URL}examples/<name>.csv`. In dev, Vite serves project-root files directly,
-// so no plugin work is needed there.
 // Self-host the Tesseract.js worker + WASM core (pinned via package-lock) so no
 // third-party script runs on a page that holds a GitHub token. Copied into
 // vendor/tesseract/ at the project root (gitignored; served by Vite in dev) and
@@ -32,13 +29,15 @@ const vendorTesseract = {
   closeBundle() { copyTesseract(resolve(__dirname, 'dist')); },
 };
 
-const copyExamples = {
-  name: 'copy-examples',
+// Copy demo/*.csv (the anonymized demo data) into dist/demo/ so loadDemoData() can fetch
+// them at runtime from `${BASE_URL}demo/<name>.csv` (in dev Vite serves the project root).
+const copyDemo = {
+  name: 'copy-demo',
   closeBundle() {
-    const out = resolve(__dirname, 'dist/examples');
+    const out = resolve(__dirname, 'dist/demo');
     mkdirSync(out, { recursive: true });
-    for (const f of ['income.csv', 'categories.csv', 'payments.csv']) {
-      cpSync(resolve(__dirname, 'examples', f), resolve(out, f));
+    for (const f of ['income.csv', 'categories.csv', 'payments.csv', 'mappings.csv']) {
+      cpSync(resolve(__dirname, 'demo', f), resolve(out, f));
     }
   },
 };
@@ -83,7 +82,7 @@ const pickFreeLoopbackPort = {
 export default defineConfig({
   // package.json version, shown next to the FinTool title (see app.js).
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [vendorTesseract, copyExamples, pickFreeLoopbackPort],
+  plugins: [vendorTesseract, copyDemo, pickFreeLoopbackPort],
   server: {
     host: true, // listen on all addresses so other devices on the LAN can connect
     allowedHosts: true, // accept any Host header (e.g. *.ngrok-free.app tunnels)

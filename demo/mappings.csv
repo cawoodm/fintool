@@ -6,7 +6,6 @@ Autoestrada*,Holiday,Tolls
 Autohaus*,Vehicles,Car
 Autopista*,Holiday,Tolls
 Autoroute*,Holiday,Tolls
-Bahn Abo Mia,Mia,Transport
 Bike Share City,Vehicles,Transport
 BioHof*,Food,Groceries
 Boulangerie*,Holiday,Food
@@ -14,14 +13,12 @@ Bowling*,Extra,Entertainment
 Burger*,Food,Out
 Bäckerei*,Food,
 Café Morgenrot,Food,Out
-Camping*,Holiday,Camping
 Cinema*,Extra,Social
 City Parking AG,Vehicles,Parking
 Discount*,Food,Groceries
 Dorfladen*,Food,Groceries
 Drogerie*,Medical,
 Energie*,Vehicles,Petrol
-Ferienwohnung*,Holiday,Accommodation
 Ferry*,Holiday,
 FuelStop*,Vehicles,Petrol
 Garage*,Vehicles,Maintenance
@@ -42,7 +39,6 @@ Krankenkasse*,Medical,Insurance
 Kreditkarte*,CC,
 Käserei*,Food,
 Lohn Beispiel AG,Salary,
-Mensa*,Mia,Food
 Metzgerei*,Food,
 Mobile*,Mia,Phone
 ModeHaus*,Other,Clothes
@@ -56,7 +52,6 @@ ParkApp*,Vehicles,Parking
 Parkhaus*,Vehicles,Parking
 Parking*,Holiday,Parking
 Parkuhr*,Vehicles,Parking
-Physio*,Medical,Physio
 Pizzeria*,Food,Out
 Praxis*,Medical,Therapy
 Quartierladen*,Food,Groceries
@@ -69,9 +64,7 @@ Stadtwerke*,Flat,Electric
 Station*,Holiday,Petrol
 Steueramt*,Tax,
 Strassenverkehrsamt*,Vehicles,Tax
-StreamFlix*,Extra,Streaming
 StreamTunes*,Extra,Music
-Studentenzimmer*,Lea,Rent
 Supermercado*,Holiday,Food
 Sushi*,Food,Out
 Säule*,Pension,Säule 3a
@@ -83,7 +76,6 @@ Thai Corner,Food,Out
 Ticketshop*,Extra,Events
 Tierarztpraxis*,Other,Dogs
 Tierbedarf*,Other,Dogs
-Universität*,Lea,Studies
 Vehicles*,Vehicles,
 Vorsorgestiftung*,Pension,Pension fund
 Zahnarztpraxis*,Medical,Dentist

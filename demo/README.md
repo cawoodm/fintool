@@ -1,10 +1,10 @@
 # FinTool demo data
 
-Anonymized example data for demos, screenshots and trying FinTool out: about 4,500
-payments from July 2021 to November 2026, with income, monthly categories and mapping rules.
+Anonymized example data for demos, screenshots and trying FinTool out: about 2,250
+payments from January 2025 to November 2026, with income, monthly categories and mapping rules.
 All merchant names are fictional and amounts are altered — it is not anyone's real data.
 
-**Load it in FinTool:** Import → GitHub, paste
+**Load it in FinTool:** click the flask (Demo data) button — or Import → GitHub, paste
 
     https://github.com/cawoodm/fintool/tree/main/demo
 

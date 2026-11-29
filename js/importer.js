@@ -60,20 +60,22 @@ export function clearAllCsvs() {
   Object.values(KEYS).forEach(k => removeItem(k));
 }
 
-// Load the bundled six-month sample CSVs into the /fintool/ localStorage namespace.
-// Fetched at runtime from /examples/ (served from dist/examples/ in prod via vite.config.js,
-// and from the project root in dev). Honors Vite's --base so it works at /fintool/ too.
+// Load the demo data (anonymized, demo/ in the repo: ~2 years of payments, income,
+// categories and mapping rules) into the /fintool/ localStorage namespace. Fetched at
+// runtime from /demo/ (dist/demo/ in prod via vite.config.js, the project root in dev).
+// Honors Vite's --base so it works at /fintool/ too.
 export async function loadDemoData() {
   const base = import.meta.env?.BASE_URL || '/';
-  const files = ['income.csv', 'categories.csv', 'payments.csv'];
+  const files = ['income.csv', 'categories.csv', 'payments.csv', 'mappings.csv'];
   const texts = await Promise.all(files.map(async (f) => {
-    const res = await fetch(`${base}examples/${f}`);
+    const res = await fetch(`${base}demo/${f}`);
     if (!res.ok) throw new Error(`Demo fetch failed for ${f}: ${res.status}`);
     return res.text();
   }));
   setItem(KEYS.income, texts[0]);
   setItem(KEYS.categories, texts[1]);
   setItem(KEYS.payments, texts[2]);
+  setItem('mappings.csv', texts[3]);
 }
 
 // Pull the three CSVs from a GitHub directory URL, validate their headers, and

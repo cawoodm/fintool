@@ -28,10 +28,11 @@ No GitHub? Drag the CSV files onto the window instead — they are then kept in 
 
 ## 3. Try it with demo data
 
-- The flask button loads a small six-month example.
-- For the full demo (the data in this guide's screenshots), use Import → GitHub with
-  `https://github.com/cawoodm/fintool/tree/main/demo` and **no token** — it's public.
-  Without a token FinTool can read but not save.
+- The flask button loads the demo data — the data in this guide's screenshots (Jan 2025 –
+  Nov 2026). It replaces the data in this browser; if a GitHub folder is connected, auto-sync
+  brings your own data back within a minute.
+- Or use Import → GitHub with `https://github.com/cawoodm/fintool/tree/main/demo` and **no
+  token** — it's public. Without a token FinTool can read but not save.
 
 ## Share link — set up another device
 

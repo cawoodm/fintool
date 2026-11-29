@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 29.11.2026 (v0.16.2 – v0.32.2)
+# 29.11.2026 (v0.16.2 – v0.33.0)
 
+- **v0.33.0** · The Demo data button (flask) now loads the anonymized demo data — about 2,250 payments from January 2025 to November 2026, with income, categories and mapping rules — instead of the small six-month sample. The demo data was cut to half (the older half dropped)
 - **v0.32.2** · Without a token, files are read from raw.githubusercontent.com instead of the GitHub API — public data folders load reliably (the anonymous API limit of 60 requests/hour is shared by everyone on the same network)
 - **v0.32.1** · Demo data now lives in this repository (`demo/`) and can be loaded with Import → GitHub `https://github.com/cawoodm/fintool/tree/main/demo` — no token needed for a public repository. Without a token, auto-sync checks every 10 minutes (GitHub's limit for anonymous use) and "Push to GitHub" starts unchecked
 - **v0.32.0** · New user guide with screenshots (demo data) for every feature — getting started, the tabs, editing payments, importing, mapping rules, saving & sync, chat, data files. Opened with the new **?** icon in the header

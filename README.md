@@ -32,7 +32,7 @@ npm run dev          # http://localhost:5173
 
 The app starts empty. Two ways to load data:
 
-1. **Try the demo data** — On first visit with no data, the app prompts you to load the six-month sample CSVs. You can also click the **Demo data** button in the topbar at any time. The samples live in [`examples/`](https://github.com/cawoodm/fintool/tree/main/examples) and are fetched at runtime.
+1. **Try the demo data** — On first visit with no data, the app prompts you to load the demo data. You can also click the **Demo data** button (flask) in the topbar at any time. The anonymized demo data (Jan 2025 – Nov 2026) lives in [`demo/`](https://github.com/cawoodm/fintool/tree/main/demo) and is fetched at runtime.
 
 2. **Import your own** — Click **Import** (or drag CSV files anywhere on the page). See [Data format](#data-format) below.
 
@@ -182,7 +182,7 @@ npm run preview   # Serve dist/ locally
 node examples/generate.mjs   # regenerate the 6-month example CSVs
 ```
 
-Tests run with `npm test` (Vitest) — the suite covers the parsers and importer header validation, seeded from the same `examples/*.csv` fixtures the Demo button serves. The `console.assert` calls in `app.js:main` warn in the browser console if row counts look unexpectedly low.
+Tests run with `npm test` (Vitest) — the suite covers the parsers and importer header validation, seeded from the six-month `examples/*.csv` fixtures. The `console.assert` calls in `app.js:main` warn in the browser console if row counts look unexpectedly low.
 
 ---
 

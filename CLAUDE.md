@@ -82,7 +82,8 @@ The active provider is chosen via the `#chat-provider` dropdown (persisted to `/
 
 ## Data files
 
-- `examples/*.csv` — checked-in six-month sample data. Single source of truth for two consumers: (a) the **Demo data** button (and first-visit prompt) fetches them at runtime from `/examples/` — `vite.config.js` has a `closeBundle` plugin that copies them into `dist/examples/` so prod builds serve them too; (b) the Vitest suite seeds them into localStorage as fixtures. `examples/generate.mjs` re-emits them deterministically.
+- `demo/*.csv` — the anonymized demo data (Jan 2025 – Nov 2026, incl. mappings.csv): the **Demo data** button (and first-visit prompt) fetches it at runtime from `/demo/` (`vite.config.js` `copy-demo` plugin copies it into `dist/demo/`), it's loadable via Import → GitHub without a token, and the wiki screenshots use it.
+- `examples/*.csv` — synthetic six-month sample data, used only as the Vitest fixtures. `examples/generate.mjs` re-emits them deterministically.
 - `data/*.csv` — gitignored. Holds the maintainer's real private CSVs. **The app never reads this directory.** It's purely a place humans can stash files they intend to drag-import.
 - `exampledata/` no longer exists; ignore any leftover references.
 
