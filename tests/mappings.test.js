@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMappings, matchCategory, wildcardToRegExp } from '../js/mappings.js';
+import { parseMappings, matchCategory, wildcardToRegExp, addMappingRule } from '../js/mappings.js';
 
 const CSV = 'match,category,subcategory\r\n' +
   'food,Food,\r\nspar *,Food,Groceries\r\ncoop*,Food,Groceries\r\n*ckerei*,Food,Out\r\nBurger*,Food,Out\r\n' +
@@ -45,5 +45,27 @@ describe('mappings.csv', () => {
   it('rejects an unexpected header, accepts an empty file', () => {
     expect(() => parseMappings('pattern,cat\r\n')).toThrow(/unexpected header/);
     expect(parseMappings('')).toEqual([]);
+  });
+});
+
+describe('addMappingRule', () => {
+  it('puts the new rule first, keeping BOM and CRLF', () => {
+    const { text, replaced } = addMappingRule('﻿match,category,subcategory\r\ncoop*,Food,Groceries\r\n', { match: 'TOLL PLAZA*', category: 'Holiday', subcategory: 'Tolls' });
+    expect(replaced).toBe(false);
+    expect(text).toBe('﻿match,category,subcategory\r\nTOLL PLAZA*,Holiday,Tolls\r\ncoop*,Food,Groceries\r\n');
+    expect(matchCategory('TOLL PLAZA 33615 FRA', parseMappings(text)).category).toBe('Holiday');
+  });
+  it('replaces a rule with the same match (case-insensitive) and quotes commas', () => {
+    const { text, replaced } = addMappingRule('match,category,subcategory\nshop a*,Food,\ncoop*,Food,Groceries', { match: 'SHOP A,B*', category: 'Extra' });
+    expect(replaced).toBe(false);
+    const r2 = addMappingRule(text, { match: 'shop a,b*', category: 'Food', subcategory: 'Out' });
+    expect(r2.replaced).toBe(true);
+    expect(r2.text).toBe('match,category,subcategory\n"shop a,b*",Food,Out\nshop a*,Food,\ncoop*,Food,Groceries\n');
+  });
+  it('creates the file when empty and rejects bad input', () => {
+    expect(addMappingRule('', { match: 'x*', category: 'Food' }).text).toBe('match,category,subcategory\nx*,Food,\n');
+    expect(() => addMappingRule('', { match: ' ', category: 'Food' })).toThrow(/empty/);
+    expect(() => addMappingRule('', { match: 'x', category: '' })).toThrow(/category/);
+    expect(() => addMappingRule('a,b\n', { match: 'x', category: 'Food' })).toThrow(/header/);
   });
 });

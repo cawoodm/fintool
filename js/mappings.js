@@ -44,3 +44,39 @@ export function matchCategory(text, mappings) {
   if (!t) return null;
   return mappings.find(m => m.re.test(t)) || null;
 }
+
+const csvField = v => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+// Add a rule to mappings.csv text (may be empty/missing → file with header is created).
+// The rule goes first (right after the header) so it wins over older, broader rules; an
+// existing rule with the same `match` (case-insensitive) is replaced. BOM and line
+// endings are kept. Returns { text, replaced }.
+export function addMappingRule(text, { match, category, subcategory = '' }) {
+  match = String(match ?? '').trim();
+  category = String(category ?? '').trim();
+  subcategory = String(subcategory ?? '').trim();
+  if (!match) throw new Error('The match text is empty.');
+  if (!category) throw new Error('Choose a category.');
+  text = String(text ?? '');
+  const bom = text.startsWith('﻿') ? '﻿' : '';
+  const body = text.slice(bom.length);
+  const eol = /\r\n/.test(body) ? '\r\n' : '\n';
+  const lines = body ? body.split(/\r?\n/) : [];
+  if (!lines.length || !lines[0].trim()) {
+    if (lines.length) lines.shift();
+    lines.unshift(MAPPING_COLUMNS.join(','));
+  }
+  parseMappings(lines[0]); // header check (throws on a foreign file)
+  const key = match.toLowerCase();
+  let replaced = false;
+  const rest = lines.slice(1).filter(l => {
+    if (!l.trim()) return true;
+    const same = ((parseCsvText(l)[0] || [])[0] || '').trim().toLowerCase() === key;
+    if (same) replaced = true;
+    return !same;
+  });
+  if (rest.length && rest[rest.length - 1] !== '') rest.push(''); // keep a final newline
+  if (!rest.length) rest.push('');
+  const line = [match, category, subcategory].map(csvField).join(',');
+  return { text: bom + [lines[0], line, ...rest].join(eol), replaced };
+}

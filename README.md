@@ -65,7 +65,7 @@ The camera button (or pasting an image anywhere on the page) opens the screensho
 
 The header's upload button also takes a **Cembra (Certo! Mastercard) statement CSV**: rows get Source `CC`, Text in the same style as existing CC rows (foreign-currency details stripped), the booking date as on the statement, refunds as negative amounts, and card repayments ("Ihre Zahlung") are skipped. Possible duplicates are flagged when an existing payment has the same amount within ±2 days.
 
-**Automatic categories.** If the data folder contains a `mappings.csv` (`match,category,subcategory`), imported rows get their Category/SubCategory from the first row whose `match` fits the Text — PowerShell-style wildcards, case-insensitive, matching the whole Text (`coop*`, `*sbb*`, `spar *`). Rows show which rule matched; you can still change them.
+**Automatic categories.** If the data folder contains a `mappings.csv` (`match,category,subcategory`), imported rows get their Category/SubCategory from the first row whose `match` fits the Text — PowerShell-style wildcards, case-insensitive, matching the whole Text (`coop*`, `*sbb*`, `spar *`). Rows show which rule matched; you can still change them. The **magic wand** next to a transaction's delete button creates a new rule from it (Match = its Text, editable; Category/SubCategory = what the row has selected) and saves it as the first rule in `mappings.csv` on GitHub.
 
 ```
 match,category,subcategory

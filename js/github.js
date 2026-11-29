@@ -384,14 +384,16 @@ export async function appendCsvLine(loc, pat, file, line, { check, message } = {
 // Rewrite `<data folder>/<file>` on GitHub as transform(latestText) → newText, with a
 // fresh read and SHA-guarded PUT, retrying on conflict. Returns { text, changed }.
 // Used to keep categories.csv in step after payments.csv changed.
-export async function updateRepoCsv(loc, pat, file, transform, { message } = {}) {
+// createIfMissing: a missing file is treated as empty and created.
+export async function updateRepoCsv(loc, pat, file, transform, { message, createIfMissing = false } = {}) {
   const path = loc.path ? `${loc.path}/${file}` : file;
   let lastErr;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const cur = await getRepoFile(loc, path, pat);
+    let cur = await getRepoFile(loc, path, pat);
+    if (!cur && createIfMissing) cur = { text: '', sha: undefined, created: true };
     if (!cur) throw new GithubError(`${path} not found on ${loc.branch}.`, { kind: 'notfound' });
     const text = transform(cur.text);
-    if (text === cur.text) return { text, changed: false, path };
+    if (text === cur.text && !cur.created) return { text, changed: false, path };
     try {
       const json = await putRepoFile(loc, path, pat, { text, sha: cur.sha, message: message || `Update ${file}` });
       return { text, changed: true, commitUrl: json?.commit?.html_url || null, path };

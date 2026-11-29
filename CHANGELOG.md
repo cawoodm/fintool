@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.24.0)
+
+- Import / Recategorize: new magic-wand button next to the delete button on every transaction. It opens a small dialog to create a mapping rule: Match is pre-filled with the transaction's Text (use * / ? as wildcards), Category and SubCategory with what is selected on the row. The rule is saved to mappings.csv on GitHub (created if missing) as the first rule, so it wins over older ones; a rule with the same match is replaced
+- The new rule is applied straight away to that transaction and to every transaction in the list without a category whose Text matches
+
 # 29.11.2026 (v0.23.1)
 
 - Cembra CSV import: transactions now get the booking date from the statement instead of the transaction date hidden in the foreign-currency details (e.g. a toll booked 09.11 is no longer imported as 06.11)

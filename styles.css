@@ -580,3 +580,16 @@ table.data tr.row-sub td.col-subCategory, table.data tr.row-sub td.col-expenses 
 .cc-pill.active { background: #f59e0b; border-color: #f59e0b; color: #fff; }
 .cc-pill:disabled { opacity: 0.45; cursor: default; }
 .cc-hidden-note { font-size: 12px; color: var(--muted); padding: 4px 2px; }
+
+/* "Magic wand": new mapping rule from a transaction */
+.cc-wand { margin-left: auto; }
+.cc-wand + .cc-del { margin-left: 0; }
+.cc-wand:hover, .cc-wand:focus-visible { color: var(--accent); border-color: var(--accent); }
+.cc-rule-modal { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.cc-rule-dialog { position: relative; display: flex; flex-direction: column; gap: 10px; background: var(--panel); border-radius: 12px; padding: 20px; width: 520px; max-width: 100%; max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; box-shadow: 0 20px 60px rgba(0,0,0,0.25); }
+.cc-rule-dialog .import-hint { margin: 0; }
+.cc-rule-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 480px) { .cc-rule-cats { grid-template-columns: 1fr; } }
+.cc-rule-hint { font-size: 12px; color: var(--muted); margin-top: -4px; }
+.cc-rule-hint.warn { color: var(--neg); }
+.cc-rule-dialog .cc-actions { display: flex; justify-content: flex-end; gap: 8px; }

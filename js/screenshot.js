@@ -13,7 +13,7 @@ import {
 import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
 import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
-import { parseMappings, matchCategory } from './mappings.js';
+import { parseMappings, matchCategory, addMappingRule, wildcardToRegExp } from './mappings.js';
 import { applyRecategorization } from './recategorize.js';
 
 const BILLED_CURRENCY = 'CHF';
@@ -49,6 +49,7 @@ const svg = (paths) => {
   }
   return s;
 };
+const WAND = ['m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72', 'm14 7 3 3', 'M5 6v4', 'M19 14v4', 'M10 2v2', 'M7 8H3', 'M21 16h-4', 'M11 3H9'];
 const TRASH = ['M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6', 'M10 11v6', 'M14 11v6'];
 
 const today = () => isoDate(new Date());
@@ -672,6 +673,8 @@ function renderRowsNow() {
       el('div', { class: 'cc-row-head' },
         el('span', { class: 'cc-num', textContent: `#${idx + 1}` }),
         flagBox,
+        el('button', { type: 'button', class: 'cc-del cc-wand', title: 'New mapping rule from this transaction', 'aria-label': `New mapping rule from transaction ${idx + 1}`,
+          onclick: () => openRuleDialog(r) }, svg(WAND)),
         el('button', { type: 'button', class: 'cc-del', title: ro ? 'Leave this payment as it is (remove it from this list)' : 'Delete transaction', 'aria-label': ro ? `Remove payment ${idx + 1} from this list` : `Delete transaction ${idx + 1}`,
           onclick: () => { state.rows.splice(idx, 1); renderRows(); } }, svg(TRASH))),
       el('div', { class: 'cc-grid' },
@@ -687,6 +690,112 @@ function renderRowsNow() {
   $.review.hidden = !state.rows.length;
   if (state.dupOnly) $.rows.append(el('div', { class: 'cc-hidden-note', textContent: `${state.rows.length - shown.length} other transaction${state.rows.length - shown.length === 1 ? ' is' : 's are'} hidden by "Duplicates only" — they are still ${state.mode === 'recat' ? 'part of this list' : 'imported'}.` }));
   updateSummary();
+}
+
+// --- "magic wand": new mapping rule from a transaction ----------------------
+
+// Small dialog over the import dialog: Match (default: the row's Text), Category and
+// SubCategory (default: the row's). Saving puts the rule first in mappings.csv on GitHub
+// (or in this browser only without a GitHub folder) and applies it to this row and to
+// every row of the list that has no category yet.
+function openRuleDialog(row) {
+  const rule = { match: String(row.text ?? '').trim(), category: canonicalCategory(row.category), subcategory: canonicalSub(row.category, row.subcategory) };
+  const status = el('div', { class: 'cc-status', role: 'status', 'aria-live': 'polite' });
+  const hint = el('div', { class: 'cc-rule-hint' });
+  const countMatches = () => {
+    let re;
+    try { re = wildcardToRegExp(rule.match.trim()); } catch { return null; }
+    return { self: re.test(String(row.text ?? '').trim()), n: state.rows.filter(r => re.test(String(r.text ?? '').trim())).length };
+  };
+  const refresh = () => {
+    const m = rule.match.trim() ? countMatches() : null;
+    hint.textContent = !m ? 'Use * for any text and ? for one character, e.g. ATLANDES*'
+      : `${m.self ? 'Matches this transaction' : '⚠ Does not match this transaction'} · ${m.n} of ${state.rows.length} in this list match`;
+    hint.classList.toggle('warn', !!m && !m.self);
+    saveBtn.disabled = !rule.match.trim() || !canonicalCategory(rule.category);
+  };
+  const matchInput = el('input', { type: 'text', value: rule.match, autocomplete: 'off', spellcheck: false,
+    oninput: e => { rule.match = e.target.value; refresh(); } });
+  const subCombo = combo({ names: subcategoryNames(rule.category, rule.subcategory), value: rule.subcategory, disabled: !rule.category, label: 'Rule subcategory',
+    onInput: v => { rule.subcategory = v; },
+    onCommit: v => { rule.subcategory = canonicalSub(rule.category, v); } });
+  const catCombo = combo({ names: categoryNames(rule.category), value: rule.category, label: 'Rule category',
+    onInput: v => { rule.category = v; refresh(); },
+    onCommit: v => {
+      rule.category = canonicalCategory(v);
+      if (!subcategoryNames(rule.category).includes(rule.subcategory)) rule.subcategory = '';
+      subCombo.set(subcategoryNames(rule.category, rule.subcategory), rule.subcategory);
+      subCombo.setDisabled(!rule.category);
+      refresh();
+    } });
+  const loc = ghLoc();
+  const closeRule = () => { overlay.remove(); };
+  const saveBtn = el('button', { type: 'button', class: 'btn-primary', textContent: loc ? 'Save rule to GitHub' : 'Save rule (this browser only)',
+    onclick: async () => {
+      const r = { match: rule.match.trim(), category: canonicalCategory(rule.category), subcategory: canonicalSub(rule.category, rule.subcategory) };
+      saveBtn.disabled = true;
+      status.className = 'cc-status';
+      status.textContent = loc ? 'Saving mappings.csv…' : '';
+      try {
+        let text, replaced;
+        const transform = t => { const res = addMappingRule(t, r); replaced = res.replaced; return res.text; };
+        if (loc) {
+          const res = await updateRepoCsv(loc, getItem('github_pat'), 'mappings.csv', transform,
+            { message: `Add mapping rule: ${r.match}`, createIfMissing: true });
+          text = res.text;
+        } else {
+          text = transform(getItem('mappings.csv') || '');
+        }
+        setItem('mappings.csv', text);
+        const n = applyRuleToRows(row, r);
+        closeRule();
+        setStatus(`Mapping rule "${r.match}" → ${r.category}${r.subcategory ? ` / ${r.subcategory}` : ''} ${replaced ? 'replaced the old rule' : 'added'}${loc ? ' and saved to GitHub' : ' (this browser only — no GitHub folder configured)'}`
+          + `; applied to this transaction${n ? ` and ${n} other${n === 1 ? '' : 's'} without a category` : ''}.`);
+      } catch (e) {
+        status.className = 'cc-status err';
+        status.textContent = `Couldn't save the rule: ${e.message}`;
+        saveBtn.disabled = false;
+      }
+    } });
+  const overlay = el('div', { class: 'cc-rule-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'New mapping rule',
+    onkeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); closeRule(); } } },
+    el('div', { class: 'import-backdrop', onclick: closeRule }),
+    el('div', { class: 'cc-rule-dialog' },
+      el('div', { class: 'import-header' },
+        el('h2', { textContent: 'New mapping rule' }),
+        el('button', { type: 'button', class: 'import-close', title: 'Close', 'aria-label': 'Close', textContent: '✕', onclick: closeRule })),
+      el('p', { class: 'import-hint', textContent: 'Transactions whose Text matches get this category automatically when imported. The new rule takes priority over existing ones.' }),
+      el('label', { class: 'cc-field' }, 'Match (Text)', matchInput),
+      hint,
+      el('div', { class: 'cc-rule-cats' },
+        el('label', { class: 'cc-field' }, 'Category', catCombo.root),
+        el('label', { class: 'cc-field' }, 'SubCategory', subCombo.root)),
+      status,
+      el('div', { class: 'cc-actions' },
+        el('button', { type: 'button', class: 'btn-ghost', textContent: 'Cancel', onclick: closeRule }),
+        saveBtn)));
+  modal.append(overlay);
+  refresh();
+  matchInput.focus();
+  matchInput.select();
+}
+
+// After a rule was saved: set it on its own row, and on rows of the list without a category
+// whose Text matches. Returns how many other rows were filled.
+function applyRuleToRows(row, rule) {
+  registerValues(rule.category, rule.subcategory);
+  const re = wildcardToRegExp(rule.match);
+  let n = 0;
+  for (const r of state.rows) {
+    if (r === row) {
+      r.category = rule.category; r.subcategory = rule.subcategory; r.mapped = null;
+    } else if (!canonicalCategory(r.category) && re.test(String(r.text ?? '').trim())) {
+      r.category = rule.category; r.subcategory = rule.subcategory; r.mapped = rule.match;
+      n++;
+    }
+  }
+  renderRows();
+  return n;
 }
 
 function addManualRow() {
