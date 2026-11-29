@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 29.11.2026 (v0.26.1)
+
+- iPad: the import dialog no longer stays narrow after switching to another app and back. Its width now comes from the screen area itself instead of the viewport unit Safari can leave stale, and the dialog re-lays itself out whenever the page becomes visible again or is resized
+
 # 29.11.2026 (v0.26.0)
 
 - Import / Recategorize: magnifying-glass button next to every transaction's Text — opens a Google search for that text in a new window (handy to find out what an unknown merchant is)

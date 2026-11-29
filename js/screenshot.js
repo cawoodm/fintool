@@ -1188,6 +1188,23 @@ function build() {
     ),
   );
   modal.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  // iPadOS Safari: after switching apps the open dialog can keep stale layout (narrow,
+  // old container-query sizes). Force a fresh layout when the page comes back.
+  const relayout = () => {
+    if (!modal || modal.hidden) return;
+    requestAnimationFrame(() => {
+      modal.style.display = 'none';
+      void modal.offsetHeight; // flush
+      modal.style.display = '';
+      const rows = modal.querySelector('.cc-rows');
+      if (rows) { rows.style.containerType = 'normal'; void rows.offsetWidth; rows.style.containerType = ''; }
+    });
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) relayout(); });
+  window.addEventListener('pageshow', relayout);
+  window.addEventListener('focus', relayout);
+  window.addEventListener('resize', relayout);
+  window.visualViewport?.addEventListener('resize', relayout);
   document.body.append(modal);
   state.period = $.period.value;
   loadLocalExisting();
