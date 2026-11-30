@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 30.11.2026 (v0.35.0)
+# 30.11.2026 (v0.35.0 – v0.36.0)
 
+- **v0.36.0** · Import / Edit dialog: every transaction has its own **Source** drop-down (next to the date). It's pre-filled with the detected source (SGKB, SPARK, CC statement) or the Source chosen at the top, and can be changed per transaction — also when editing existing payments
 - **v0.35.0** · Income table: click a row to get a pencil and a trash icon. The pencil edits that month (same form as "+ Add income"), the trash deletes it after a confirmation; the next month's Balance Diff is recalculated either way. Saved to GitHub like Add income
 
 # 29.11.2026 (v0.16.2 – v0.34.0)

@@ -390,8 +390,9 @@ td.pos { color: var(--pos); }
 .cc-grid {
   display: grid; gap: 8px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "date amount" "text text" "category subcategory" "notes notes";
+  grid-template-areas: "date amount" "text text" "category subcategory" "source notes";
 }
+.cc-grid > .cc-source { grid-area: source; }
 .cc-grid > .cc-date { grid-area: date; }
 .cc-grid > .cc-text { grid-area: text; }
 .cc-grid > .cc-amount { grid-area: amount; }
@@ -401,13 +402,13 @@ td.pos { color: var(--pos); }
 @container (min-width: 620px) {
   .cc-grid {
     grid-template-columns: 150px minmax(0, 2fr) 110px minmax(0, 1fr);
-    grid-template-areas: "date text text amount" "category subcategory notes notes";
+    grid-template-areas: "date text text amount" "source category subcategory notes";
   }
 }
 @container (min-width: 1000px) {
   .cc-grid {
-    grid-template-columns: 150px minmax(0, 2.4fr) 110px minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr);
-    grid-template-areas: "date text amount category subcategory notes";
+    grid-template-columns: 150px 105px minmax(0, 2.4fr) 110px minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr);
+    grid-template-areas: "date source text amount category subcategory notes";
   }
 }
 .cc-num { font-size: 12px; font-weight: 600; color: var(--muted); }

@@ -438,6 +438,8 @@ function changedFields(r) {
   if (!r.payment) return [];
   const p = r.payment;
   const out = [];
+  const src = String(r.source ?? '').trim();
+  if (src && src !== String(p.source ?? '').trim()) out.push(['Source', p.source || '—', src]);
   if (r.date !== p.date) out.push(['Date', isoToEu(p.date), validIsoDate(r.date) ? isoToEu(r.date) : r.date]);
   if (normT(r.text) !== normT(p.text)) out.push(['Text', p.text, normT(r.text)]);
   if (toMinor(r.amount) !== Math.round(Number(p.amount) * 100)) out.push(['Amount', Number(p.amount).toFixed(2), r.amount]);
@@ -476,7 +478,6 @@ function flagsFor() {
         for (const [k, from, to] of changedFields(r)) f.push({ kind: 'warn', text: `${k}: ${from} → ${to}` });
       }
       if (r.mapped && r.category) f.push({ kind: 'info', text: `Category from mapping "${r.mapped}"` });
-      if (r.payment?.source) f.push({ kind: 'info', text: `Source: ${r.payment.source}` });
       return f;
     });
   }
@@ -493,7 +494,6 @@ function flagsFor() {
       const o = state.rows[dups[i].batch[0]];
       f.push({ kind: 'dup', text: `Possible duplicate of #${dups[i].batch[0] + 1}: ${isoToEu(o.date)} · ${fmtAmount(o.amount)}` });
     }
-    if (r.source) f.push({ kind: 'info', text: `Source: ${r.source}` });
     if (r.mapped && r.category) f.push({ kind: 'info', text: `Category from mapping "${r.mapped}"` });
     if (toMinor(r.amount) < 0) f.push({ kind: 'info', text: 'Money in' });
     if (r.pending) f.push({ kind: 'warn', text: 'Pending' });
@@ -627,6 +627,21 @@ function setAllCategories(category) {
   renderRows();
 }
 
+// The Source a row is saved with: its own (detected or chosen), else the dialog's Source field.
+function rowSource(r) {
+  return String(r.source ?? '').trim() || (state.mode === 'recat' ? '' : String($.source?.value ?? '').trim());
+}
+
+// Sources for the drop-downs: those used in payments.csv, in the list, the dialog's field.
+function sourceNames(extra) {
+  const set = new Set(state.existing.map(p => String(p.Source ?? '').trim()));
+  for (const r of state.rows) set.add(String(r.source ?? '').trim());
+  set.add(String($.source?.value ?? '').trim());
+  if (extra) set.add(extra);
+  set.delete('');
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
 function renderFlags(container, f) {
   container.replaceChildren(...f.map(x => el('span', { class: `cc-flag ${x.kind}`, textContent: x.text, title: x.text })));
 }
@@ -743,6 +758,14 @@ function renderRowsNow() {
       },
     });
     const cat = el('label', { class: 'cc-field cc-category' }, 'Category', catCombo.root);
+    // Source: detected by the importer (SGKB, SPARK, statement) or the dialog's Source
+    // field — and always changeable per transaction.
+    const srcCombo = combo({
+      names: sourceNames(rowSource(r)), value: rowSource(r), disabled: !!r.deleted, label: 'Source',
+      onInput: v => { r.source = v; refreshFlags(); },
+      onCommit: v => { r.source = String(v ?? '').trim(); if (r.source && !sourceNames().includes(r.source)) renderRows(); else refreshFlags(); },
+    });
+    const src = el('label', { class: 'cc-field cc-source' }, 'Source', srcCombo.root);
     if (r.deleted) { catCombo.setDisabled(true); subCombo.setDisabled(true); }
     return el('div', { class: `cc-row${r.deleted ? ' cc-row-deleted' : ''}`, 'data-idx': String(idx) },
       el('div', { class: 'cc-row-head' },
@@ -758,6 +781,7 @@ function renderRowsNow() {
               onclick: () => { state.rows.splice(idx, 1); renderRows(); } }, svg(TRASH))),
       el('div', { class: 'cc-grid' },
         input('date', 'Date', { type: 'date' }),
+        src,
         input('text', 'Text'),
         input('amount', 'Amount', { inputMode: 'decimal' }),
         cat,
@@ -1054,7 +1078,7 @@ async function saveRecategorization() {
     label: `Recategorize ${recat.length} payment${recat.length === 1 ? '' : 's'}` });
   if (edits.length) ops.push({ kind: 'edit', months,
     changes: edits.map(r => ({ payment: plain(r.payment), values: r.deleted ? null : {
-      source: r.payment.source, date: r.date, text: r.text, amount: String(r.amount).trim(),
+      source: String(r.source ?? '').trim() || r.payment.source, date: r.date, text: r.text, amount: String(r.amount).trim(),
       category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory), notes: r.notes || '' } })),
     label: [nEdit - recat.length > 0 && `Edit ${nEdit - recat.length} payment${nEdit - recat.length === 1 ? '' : 's'}`, nDel && `delete ${nDel}`].filter(Boolean).join(', ') });
 
@@ -1123,6 +1147,7 @@ export async function openRecategorize(payments) {
     const cat = p.category === 'Unclassified' ? '' : (p.category || '');
     return {
       payment: p,
+      source: p.source || '',
       date: p.date, text: p.text, amount: Number(p.amount).toFixed(2), notes: p.notes || '',
       category: cat, subcategory: p.subCategory || '',
       origCategory: canonicalCategory(cat), origSub: p.subCategory || '',
@@ -1148,7 +1173,7 @@ function build() {
   const fileInput = el('input', { type: 'file', accept: 'image/png,image/jpeg,.csv,text/csv', multiple: true, class: 'cc-file',
     onchange: e => { addImages(e.target.files); e.target.value = ''; } });
   $ = {
-    source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => { updateSummary(); renderLayout(); } }),
+    source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => { updateSummary(); renderLayout(); }, onchange: () => renderRows() }),
     period: el('input', { type: 'month', value: thisMonth(), required: true, onchange: () => changePeriod() }),
     sourceList: el('datalist', { id: 'cc-sources' }),
     images: el('div', { class: 'cc-images' }),

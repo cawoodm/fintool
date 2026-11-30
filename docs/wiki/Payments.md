@@ -31,7 +31,7 @@ the same editor as the [import](Importing.md):
 
 ![Edit payments](img/edit-dialog.png)
 
-- Change any field — each changed payment shows what changed (`Amount: 5.76 → 88.40`).
+- Change any field, including the Source — each changed payment shows what changed (`Amount: 5.76 → 88.40`).
 - The **trash** marks a payment for deletion (undo with the arrow); nothing happens until *Save*.
 - **Set all empty categories to** / **Set all shown categories to** fill categories in bulk
   (the second one also overwrites, for every payment the search shows).
