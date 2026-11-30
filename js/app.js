@@ -10,7 +10,7 @@ import { openPaymentEditor } from './paymentedit.js';
 import { openIncomeDialog, deleteIncomeMonth } from './income.js';
 import { setReason } from './categories.js';
 import { openBackupDialog } from './backup.js';
-import { getItem, setItem } from './storage.js';
+import { getItem, setItem, removeItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue, shareLinkId, seenShareLink, rememberShareLink, shareLinkOutdated, clearShareHash } from './share.js';
 import { isRejectedToken, tokenFingerprint, parseGithubUrl, checkWritableRepo, updateRepoCsv } from './github.js';
 
@@ -369,7 +369,7 @@ function renderPaymentsTab() {
       if (p.subCategory) categories.get(p.category).add(p.subCategory);
     }
     openPaymentEditor({ payment, mode, categories, sources: [...new Set(state.payments.map(p => p.source).filter(Boolean))],
-      onSaved: msg => { refreshFromStorage().then(() => toast(`✓ ${msg}`)); } });
+      onSaved: (msg, { push } = {}) => { refreshFromStorage().then(() => { toast(`✓ ${msg}`); if (push) pushInBackground(); }); } });
   };
   state.tables.payments = renderTable(document.getElementById('table-payments'), filtered, columns, {
     persistKey: 'payments',
@@ -910,6 +910,39 @@ function renderSyncButton() {
   btn.setAttribute('aria-label', parts.length ? `Sync with GitHub (${parts.join(' ')})` : 'Sync with GitHub');
 }
 
+// Push the outbox without blocking the UI (after an edit was saved locally): the sync icon
+// spins, the result is a toast. One push at a time; changes queued meanwhile go in a
+// follow-up push. A failed push leaves everything queued (↑n) for the sync button.
+let bgPushing = false;
+let bgPushAgain = false;
+async function pushInBackground() {
+  if (bgPushing) { bgPushAgain = true; return; }
+  if (!pendingCount()) return;
+  bgPushing = true;
+  const btn = document.getElementById('btn-refresh');
+  btn?.classList.add('refreshing');
+  try {
+    let pushed = 0;
+    const missing = [];
+    do {
+      bgPushAgain = false;
+      const res = await pushOutbox();
+      pushed += res.pushed;
+      missing.push(...res.missing);
+    } while (bgPushAgain && pendingCount());
+    await refreshFromStorage();
+    toast(missing.length
+      ? `⚠ Pushed to GitHub, but ${missing.length} change${missing.length === 1 ? '' : 's'} didn't match GitHub's payments.csv (changed elsewhere) and ${missing.length === 1 ? 'was' : 'were'} skipped`
+      : `✓ ${pushed} change${pushed === 1 ? '' : 's'} pushed to GitHub`, missing.length ? 'err' : '');
+  } catch (e) {
+    toast(`⚠ Push to GitHub failed (${String(e.message).split('\n')[0]}) — changes are saved here and queued; push with the sync button`, 'err');
+  } finally {
+    bgPushing = false;
+    btn?.classList.remove('refreshing');
+    renderSyncButton();
+  }
+}
+
 function wireRefreshButton() {
   const btn = document.getElementById('btn-refresh');
   if (!btn) return;
@@ -919,6 +952,7 @@ function wireRefreshButton() {
   window.addEventListener(OUTBOX_EVENT, renderSyncButton);
   window.addEventListener('storage', e => { if (e.key === '/fintool/outbox') renderSyncButton(); });
   btn.addEventListener('click', async () => {
+    if (bgPushing) { toast('A push to GitHub is already running…'); return; }
     btn.disabled = true;
     btn.classList.add('refreshing'); // spins the icon (see styles.css)
     try {
@@ -1029,6 +1063,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireShareButton();
   document.getElementById('btn-backup')?.addEventListener('click', () => openBackupDialog());
   wireRefreshButton();
+  if (getItem('push_after_reload')) { removeItem('push_after_reload'); pushInBackground(); }
   // Table headers stick below the sticky topbar: keep its height in a CSS variable.
   const topbar = document.querySelector('.topbar');
   if (topbar) {

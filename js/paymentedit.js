@@ -7,7 +7,7 @@
 
 import { getItem, setItem } from './storage.js';
 import { applyPaymentEdits } from './recategorize.js';
-import { addToOutbox, pushOutbox, pendingCount } from './outbox.js';
+import { addToOutbox } from './outbox.js';
 import { validateRow } from './paymentrows.js';
 
 let modal = null;
@@ -91,25 +91,11 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
     let msg = del ? 'Payment deleted' : 'Payment updated';
     if (hasGithub) {
       addToOutbox({ kind: 'edit', changes: [change], months: local.months, label: `${del ? 'Delete' : 'Edit'} payment ${euDate(payment.date)} ${payment.text}`.slice(0, 120) });
-      if (push.checked) {
-        saveBtn.disabled = true;
-        status.className = 'cc-status';
-        status.textContent = 'Pushing to GitHub…';
-        try {
-          const n = pendingCount();
-          const res = await pushOutbox();
-          msg += ` and pushed to GitHub${n > 1 ? ` (with ${n - 1} other queued change${n === 2 ? '' : 's'})` : ''}`;
-          if (res.missing.length) msg += ` — ⚠ ${res.missing.length} change${res.missing.length === 1 ? '' : 's'} didn't match GitHub's payments.csv and ${res.missing.length === 1 ? 'was' : 'were'} skipped`;
-          if (res.catNote) msg += ` — ⚠ ${res.catNote}`;
-        } catch (e) {
-          msg += ` in this browser — ⚠ push failed (${String(e.message).split('\n')[0]}); it's queued, push with the sync button`;
-        }
-      } else {
-        msg += ' in this browser — push with the sync button in the header';
-      }
+      if (push.checked) msg += ' — pushing to GitHub in the background';
+      else msg += ' in this browser — push with the sync button in the header';
     }
     close();
-    onSaved(msg);
+    onSaved(msg, { push: hasGithub && push.checked });
   });
 
   modal = h('div', { className: 'import-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': del ? 'Delete payment' : 'Edit payment',

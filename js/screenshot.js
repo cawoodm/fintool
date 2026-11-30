@@ -13,7 +13,7 @@ import {
 import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
 import { parseMappings, matchCategory, addMappingRule, wildcardToRegExp } from './mappings.js';
-import { addToOutbox, replayOutbox, pushOutbox, pendingCount } from './outbox.js';
+import { addToOutbox, replayOutbox } from './outbox.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -1082,16 +1082,9 @@ async function saveRecategorization() {
     if (loc) {
       for (const op of ops) addToOutbox(op);
       if (push) {
-        setStatus('Saving to GitHub…');
-        const others = pendingCount() - rows.length;
-        try {
-          const res = await pushOutbox();
-          note = ` Pushed to GitHub${others > 0 ? ` (with ${others} other queued change${others === 1 ? '' : 's'})` : ''}.`;
-          if (res.missing.length) note += ` ⚠ ${res.missing.length} change${res.missing.length === 1 ? '' : 's'} didn't match GitHub's payments.csv (changed elsewhere) and ${res.missing.length === 1 ? 'was' : 'were'} skipped.`;
-          if (res.catNote) note += ` ⚠ ${res.catNote}`;
-        } catch (e) {
-          note = ` ⚠ Push failed (${String(e.message).split('\n')[0]}) — the changes are saved in this browser and queued; push with the sync button in the header.`;
-        }
+        // Pushed in the background after the reload (app.js:pushInBackground) — no waiting here.
+        setItem('push_after_reload', '1');
+        note = ' Pushing to GitHub in the background.';
       } else note = ' Saved in this browser — push with the sync button in the header.';
     }
     const missing = local.missing.length ? ` ⚠ ${local.missing.length} payment${local.missing.length === 1 ? ' was' : 's were'} not found in payments.csv and left as is.` : '';
@@ -1099,7 +1092,7 @@ async function saveRecategorization() {
     setStatus(`✓ ${[nEdit && `${nEdit} changed`, nDel && `${nDel} deleted`].filter(Boolean).join(', ')}.${note}${missing} Reloading…`, warn ? 'err' : 'ok');
     state.rows = [];
     state.search = ''; if ($.search) $.search.value = '';
-    setTimeout(() => location.reload(), warn ? 6000 : 1500);
+    setTimeout(() => location.reload(), warn ? 6000 : 400);
   } catch (e) {
     setStatus(`${e.message} Your changes are kept — fix and retry.`, 'err');
   } finally {

@@ -7,7 +7,9 @@
 Every editor (import, edit payments, edit one payment) has **Save** with a **Push to
 GitHub** checkbox:
 
-- **checked** (default) — the change is committed to your data folder at once.
+- **checked** (default) — the change is committed to your data folder at once. When you
+  edit payments, the dialog closes right away and the push runs in the background (the ⟳
+  icon spins; a message tells you when it's done or if it failed — then it stays queued).
 - **unchecked** — the change is saved in this browser only and waits to be pushed.
   Handy offline or to collect several changes into one commit.
 
