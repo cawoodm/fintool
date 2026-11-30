@@ -2,13 +2,14 @@
 //
 // The change is applied to the local payments.csv straight away (categories are calculated
 // for the affected months) and, with a GitHub folder configured, queued in the outbox as an
-// `edit` operation. With "Push to GitHub" checked the outbox is pushed at once (this change
+// `edit` operation. With "Push to GitHub" checked the outbox is pushed in the background (this change
 // plus anything queued before it, in order); unchecked it waits for the header sync button.
 
 import { getItem, setItem } from './storage.js';
 import { applyPaymentEdits } from './recategorize.js';
 import { addToOutbox } from './outbox.js';
 import { validateRow } from './paymentrows.js';
+import { combo } from './screenshot.js';
 
 let modal = null;
 
@@ -45,14 +46,23 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
   };
 
   const status = h('div', { className: 'cc-status', role: 'status', 'aria-live': 'polite' });
-  const list = (id, values) => h('datalist', { id }, ...[...values].sort((a, b) => a.localeCompare(b)).map(x => h('option', { value: x })));
-  const subList = list('pe-subs', categories.get(v.category) || []);
+  // Source / Category / SubCategory: drop-downs of the known values + "Other…" (text box),
+  // like the import dialog. SubCategory options follow the chosen Category.
+  const sorted = (values, cur) => [...new Set([...values, cur].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const subNames = cat => sorted(categories.get(cat.trim()) || [], cat.trim() === v.category ? v.subcategory : '');
+  const sourceCombo = combo({ names: sorted(sources, v.source), value: v.source, label: 'Source', onInput: x => { v.source = x; } });
+  const subCombo = combo({ names: subNames(v.category), value: v.subcategory, label: 'SubCategory', onInput: x => { v.subcategory = x; } });
+  const catCombo = combo({ names: sorted(categories.keys(), v.category), value: v.category, label: 'Category',
+    onInput: x => {
+      v.category = x;
+      const subs = subNames(x);
+      if (!subs.includes(v.subcategory)) v.subcategory = '';
+      subCombo.set(subs, v.subcategory);
+    } });
+  const comboField = (key, label, c) => h('label', { className: `cc-field pe-${key}` }, label, c.root);
   const field = (key, label, props = {}) => h('label', { className: `cc-field pe-${key}` }, label,
     h('input', { value: v[key], autocomplete: 'off', ...props,
-      oninput: e => {
-        v[key] = e.target.value;
-        if (key === 'category') subList.replaceChildren(...[...(categories.get(v.category.trim()) || [])].sort().map(x => h('option', { value: x })));
-      } }));
+      oninput: e => { v[key] = e.target.value; } }));
 
   const push = h('input', { type: 'checkbox', checked: hasGithub && !!getItem('github_pat'), disabled: !hasGithub });
   const saveBtn = h('button', { type: 'button', className: del ? 'btn-primary btn-danger' : 'btn-primary', textContent: del ? 'Delete' : 'Save' });
@@ -64,12 +74,12 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
         h('div', { className: 'pe-sum-meta', textContent: `${euDate(payment.date)} · ${payment.source || '—'} · CHF ${fmtAmount(payment.amount) || '—'}${typeof payment.actual === 'number' ? ` (actual ${fmtAmount(payment.actual)})` : ''} · ${payment.category || 'Unclassified'}${payment.subCategory ? ` / ${payment.subCategory}` : ''}` }))
     : h('div', { className: 'pe-grid' },
         field('date', 'Date', { type: 'date', required: true }),
-        field('source', 'Source', { list: 'pe-sources' }),
+        comboField('source', 'Source', sourceCombo),
         field('text', 'Text', { required: true }),
         field('amount', 'Amount', { inputMode: 'decimal' }),
         field('actual', 'Actual', { inputMode: 'decimal', placeholder: 'optional — instead of Amount for Salary, Transfer …' }),
-        field('category', 'Category', { list: 'pe-cats', placeholder: 'Unclassified' }),
-        field('subcategory', 'SubCategory', { list: 'pe-subs' }),
+        comboField('category', 'Category', catCombo),
+        comboField('subcategory', 'SubCategory', subCombo),
         field('notes', 'Notes', { placeholder: 'optional' }));
 
   saveBtn.addEventListener('click', async () => {
@@ -106,9 +116,6 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
         h('h2', { textContent: del ? 'Delete payment?' : 'Edit payment' }),
         h('button', { type: 'button', className: 'import-close', title: 'Close', 'aria-label': 'Close', textContent: '✕', onclick: close })),
       body,
-      list('pe-sources', new Set(sources)),
-      list('pe-cats', categories.keys()),
-      subList,
       status,
       h('div', { className: 'pe-actions' },
         h('label', { className: 'cc-push', title: hasGithub ? 'Unchecked: change this browser only — push later with the sync button in the header' : 'No GitHub folder configured — changes stay in this browser' }, push, 'Push to GitHub'),

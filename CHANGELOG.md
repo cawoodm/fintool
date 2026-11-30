@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 30.11.2026 (v0.35.0 – v0.42.0)
+# 30.11.2026 (v0.35.0 – v0.42.1)
 
+- **v0.42.1** · Edit payment (pencil): Source, Category and SubCategory are drop-downs of the existing values (plus "Other…" to type a new one), like in the import dialog; SubCategory follows the chosen Category
 - **v0.42.0** · Payments Date filter understands ranges: `>2026-11-08`, `<=2026-11` (a month or year counts as a whole), `2026-11-08 - 2026-11-12` (also `..` or `8.11.2026 - 12.11.2026`; inclusive). Other text still filters by "contains"
 - **v0.41.0** · Editing payments (pencil, or Edit / recategorize) no longer waits for GitHub: the change is saved here, the dialog closes at once and the push runs in the background — the sync icon spins and a message shows the result (a failed push stays queued for the sync button)
 - **v0.40.3** · Payments table: amounts are coloured as bank debits/credits — positive (money out) red, "-" (money in, refunds) green; same for Actual

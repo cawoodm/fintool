@@ -571,7 +571,7 @@ const OTHER = '\u0000other';
 // drop-down for a text box (with a ▾ button to go back to the list).
 //   onInput(value)  — every keystroke / selection (cheap updates)
 //   onCommit(value) — selection made or text box committed (Enter / leaving the field)
-function combo({ names, value = '', disabled = false, label, onInput = () => {}, onCommit = () => {} }) {
+export function combo({ names, value = '', disabled = false, label, onInput = () => {}, onCommit = () => {} }) {
   const select = el('select', { 'aria-label': label, disabled });
   const input = el('input', { type: 'text', hidden: true, autocomplete: 'off', placeholder: 'Type a value', 'aria-label': `${label} (other)`,
     oninput: e => onInput(e.target.value),
