@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 30.11.2026 (v0.35.0)
+
+- **v0.35.0** · Income table: click a row to get a pencil and a trash icon. The pencil edits that month (same form as "+ Add income"), the trash deletes it after a confirmation; the next month's Balance Diff is recalculated either way. Saved to GitHub like Add income
+
 # 29.11.2026 (v0.16.2 – v0.34.0)
 
 - **v0.34.0** · The Demo data button now switches FinTool to the public demo folder (github.com/cawoodm/fintool/tree/main/demo) and removes your token from the browser — one data source at a time, and nothing can be written, so demo and real data can't get mixed. The confirmation says how to get back (Import → GitHub with your folder URL and token, or your share link) and warns about changes not pushed yet. Replaces the "Back to my data" demo mode from v0.33.1. Without a token the editors show "read-only" and Push to GitHub is disabled

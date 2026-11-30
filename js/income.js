@@ -9,7 +9,7 @@
 //   Balance Diff Bank Balance − previous month's Bank Balance
 
 import { getItem, setItem } from './storage.js';
-import { parseGithubUrl, checkWritableRepo, appendCsvLine } from './github.js';
+import { parseGithubUrl, checkWritableRepo, appendCsvLine, updateRepoCsv } from './github.js';
 
 const NUM_RE = /^-?\d+(\.\d+)?$/;
 
@@ -98,9 +98,10 @@ const FIELDS = [
 
 let modal;
 
-export function openIncomeDialog({ income, categories }) {
+// edit: an income row (from the table) to change instead of adding a new month.
+export function openIncomeDialog({ income, categories, edit = null }) {
   modal?.remove();
-  const month = nextIncomeMonth(income);
+  const month = edit ? edit.month : nextIncomeMonth(income);
   const inputs = {};
   const edited = new Set(); // derived fields the user typed into themselves
   let prevBalance = null;
@@ -114,10 +115,10 @@ export function openIncomeDialog({ income, categories }) {
     <div class="import-backdrop"></div>
     <div class="import-dialog inc-dialog">
       <div class="import-header">
-        <h2 id="inc-title">Add income</h2>
+        <h2 id="inc-title">${edit ? `Edit income ${edit.month}` : 'Add income'}</h2>
         <button class="import-close" title="Close" aria-label="Close">✕</button>
       </div>
-      <p class="import-hint">Adds one month to income.csv. Profit/loss and Balance Diff are calculated for you.</p>
+      <p class="import-hint">${edit ? 'Changes this month in income.csv. Profit/loss and Balance Diff follow your changes; the next month\'s Balance Diff is updated too.' : 'Adds one month to income.csv. Profit/loss and Balance Diff are calculated for you.'}</p>
       <div class="inc-grid">
         <label class="cc-field">Month <input type="month" name="month" required /></label>
       </div>
@@ -162,7 +163,8 @@ export function openIncomeDialog({ income, categories }) {
     setStatus(exists ? `${inputs.month.value} already has a row in income.csv.` : '', exists ? 'err' : '');
   };
   inputs.month.value = month;
-  inputs.month.addEventListener('change', applyMonth);
+  if (edit) inputs.month.disabled = true; // the month identifies the row
+  else inputs.month.addEventListener('change', applyMonth);
   for (const k of ['netIncome', 'bankBalance', 'expenses']) inputs[k].addEventListener('input', recompute);
   for (const k of ['profitLoss', 'balanceDiff']) inputs[k].addEventListener('input', () => edited.add(k));
 
@@ -179,6 +181,18 @@ export function openIncomeDialog({ income, categories }) {
     const line = toIncomeLine(v);
     const url = getItem('github_url');
     saveBtn.disabled = true;
+    if (edit) {
+      try {
+        if (url) setStatus('Saving to GitHub…');
+        const toGithub = await saveIncome(t => replaceIncomeRow(t, edit.month, line), `Edit income for ${edit.month}`);
+        setStatus(toGithub ? '✓ Saved to GitHub — reloading…' : '✓ Saved in this browser (no GitHub folder configured) — reloading…', 'ok');
+        setTimeout(() => location.reload(), 900);
+      } catch (e) {
+        setStatus(e.message, 'err');
+        saveBtn.disabled = false;
+      }
+      return;
+    }
     try {
       let text;
       if (url) {
@@ -206,6 +220,74 @@ export function openIncomeDialog({ income, categories }) {
   });
 
   document.body.append(modal);
-  applyMonth();
+  if (edit) {
+    // Show the row as it is; derived fields only change when their inputs change.
+    prevBalance = suggestIncome(edit.month, income, categories).prevBalance;
+    for (const k of ['pensum', 'wage', 'netIncome', 'bankBalance', 'expenses', 'profitLoss', 'balanceDiff']) {
+      inputs[k].value = edit[k] === null || edit[k] === undefined ? '' : String(edit[k]);
+    }
+  } else applyMonth();
   inputs.netIncome.focus();
+}
+
+// --- edit / delete a month -----------------------------------------------------------------
+
+const lineMonth = l => {
+  const d = String(l).split(',')[0].trim().match(/^\d{1,2}\.(\d{1,2})\.(\d{4})$/);
+  return d ? `${d[2]}-${d[1].padStart(2, '0')}` : null;
+};
+
+// Replace (newLine) or remove (newLine = null) the row of `month` (YYYY-MM) in income.csv
+// text. Keeps BOM, line endings and every other row byte-for-byte — except the following
+// month's Balance Diff, which depends on this month's Bank Balance and is recalculated.
+// Returns { text, found }.
+export function replaceIncomeRow(text, month, newLine) {
+  const bom = text.startsWith('﻿') ? '﻿' : '';
+  const body = text.slice(bom.length);
+  const eol = /\r\n/.test(body) ? '\r\n' : '\n';
+  const lines = body.split(/\r?\n/);
+  const i = lines.findIndex((l, k) => k > 0 && lineMonth(l) === month);
+  if (i < 0) return { text, found: false };
+  if (newLine == null) lines.splice(i, 1); else lines[i] = newLine;
+  // Next month's Balance Diff = its Bank Balance − the latest earlier month's Bank Balance.
+  const dated = lines.map((l, k) => ({ k, m: k > 0 ? lineMonth(l) : null })).filter(x => x.m).sort((a, b) => a.m.localeCompare(b.m));
+  const next = dated.find(x => x.m > month);
+  if (next) {
+    const prev = dated.filter(x => x.m < next.m).at(-1);
+    const f = lines[next.k].split(',');
+    const bal = parseNum(f[4]);
+    const prevBal = prev ? parseNum(lines[prev.k].split(',')[4]) : null;
+    while (f.length < 8) f.push('');
+    f[7] = typeof bal === 'number' && typeof prevBal === 'number' && !Number.isNaN(bal) && !Number.isNaN(prevBal) ? fmt(bal - prevBal) : f[7];
+    lines[next.k] = f.join(',');
+  }
+  return { text: bom + lines.join(eol), found: true };
+}
+
+// Save a changed income.csv: on GitHub (fresh read, SHA-guarded) when a folder is set,
+// otherwise in this browser. transform(text) → { text, found }.
+async function saveIncome(transform, message) {
+  const url = getItem('github_url');
+  let text;
+  if (url) {
+    const loc = parseGithubUrl(url);
+    await checkWritableRepo(loc, getItem('github_pat'));
+    const res = await updateRepoCsv(loc, getItem('github_pat'), 'income.csv', t => {
+      const r = transform(t);
+      if (!r.found) throw new Error('That month is no longer in income.csv on GitHub (changed elsewhere?) — reload and try again.');
+      return r.text;
+    }, { message });
+    text = res.text;
+  } else {
+    const r = transform(getItem('income.csv') || '');
+    if (!r.found) throw new Error('That month is not in income.csv.');
+    text = r.text;
+  }
+  setItem('income.csv', text);
+  return !!url;
+}
+
+// Delete the row of `month` (after the caller confirmed). Returns true when saved to GitHub.
+export function deleteIncomeMonth(month) {
+  return saveIncome(t => replaceIncomeRow(t, month, null), `Delete income for ${month}`);
 }

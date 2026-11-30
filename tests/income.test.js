@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { computeDerived, suggestIncome, nextIncomeMonth, hasIncomeMonth, validateIncome, toIncomeLine, parseNum } from '../js/income.js';
+import { computeDerived, suggestIncome, nextIncomeMonth, hasIncomeMonth, validateIncome, toIncomeLine, parseNum, replaceIncomeRow } from '../js/income.js';
 import { appendCsvLine } from '../js/github.js';
 import { utf8ToBase64, base64ToUtf8 } from '../js/paymentrows.js';
 
@@ -57,5 +57,32 @@ describe('appendCsvLine', () => {
     expect(r.text).toBe('﻿Month,X\r\n01.10.2026,1\r\n01.09.2026,2\r\n01.11.2026,3\r\n');
     await expect(appendCsvLine(loc, 'tok', 'income.csv', '01.11.2026,3', { check: t => { if (t.includes('01.11.2026')) throw new Error('dup'); } }))
       .rejects.toThrow('dup');
+  });
+});
+
+describe('replaceIncomeRow (edit / delete a month)', () => {
+  const TEXT = '﻿Month,Pensum,Wage,Net Income,Bank Balance,Expenses,Profit/loss,Balance Diff\r\n'
+    + '01.09.2026,0.8,8000,6000,1000,5000,1000,\r\n'
+    + '13th Salary,0.8,,5000,9000,,,\r\n'
+    + '01.10.2026,0.8,8000,6100,1500,5600,500,500\r\n'
+    + '01.11.2026,0.8,8000,6200,2500,5700,500,1000\r\n';
+
+  it('replaces the month and recalculates the next month\'s Balance Diff', () => {
+    const r = replaceIncomeRow(TEXT, '2026-10', '01.10.2026,0.8,8000,6100,1800,5600,500,800');
+    expect(r.found).toBe(true);
+    expect(r.text).toBe(TEXT.replace('01.10.2026,0.8,8000,6100,1500,5600,500,500', '01.10.2026,0.8,8000,6100,1800,5600,500,800')
+      .replace('01.11.2026,0.8,8000,6200,2500,5700,500,1000', '01.11.2026,0.8,8000,6200,2500,5700,500,700'));
+  });
+
+  it('deletes a month; the next one is then compared with the month before', () => {
+    const r = replaceIncomeRow(TEXT, '2026-10', null);
+    expect(r.text).not.toContain('01.10.2026');
+    expect(r.text).toContain('01.11.2026,0.8,8000,6200,2500,5700,500,1500\r\n');
+    expect(r.text).toContain('13th Salary'); // rows without a month are untouched
+    expect(r.text.startsWith('﻿')).toBe(true);
+  });
+
+  it('reports a missing month and changes nothing', () => {
+    expect(replaceIncomeRow(TEXT, '2026-12', null)).toEqual({ text: TEXT, found: false });
   });
 });

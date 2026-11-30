@@ -7,7 +7,7 @@ import { initScreenshotImporter, openRecategorize } from './screenshot.js';
 import { startAutoSync } from './sync.js';
 import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
 import { openPaymentEditor } from './paymentedit.js';
-import { openIncomeDialog } from './income.js';
+import { openIncomeDialog, deleteIncomeMonth } from './income.js';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue, shareLinkId, seenShareLink, rememberShareLink, shareLinkOutdated, clearShareHash } from './share.js';
 import { isRejectedToken, tokenFingerprint } from './github.js';
@@ -104,11 +104,30 @@ function renderIncomeTab() {
   const badge = document.getElementById('badge-income');
   state.tables.income = renderTable(document.getElementById('table-income'), filtered, columns, {
     persistKey: 'income',
+    rowActions: [
+      { label: 'Edit income', icon: PENCIL, className: 'row-edit',
+        onClick: r => (r.month ? openIncomeDialog({ income: state.income, categories: state.categories, edit: r }) : alert('This row has no month and can only be changed in income.csv itself.')) },
+      { label: 'Delete income', icon: TRASH, className: 'row-delete', onClick: r => deleteIncome(r) },
+    ],
     sortKey: 'month', // newest month first unless the user picked another sort
     sortDir: 'desc',
     onUpdate: visible => { badge.textContent = `${visible.length} / ${state.income.length} rows`; },
   });
   applySavedSearch('income');
+}
+
+// Delete one month from income.csv (GitHub, or this browser without a folder).
+async function deleteIncome(r) {
+  if (!r.month) { alert('This row has no month and can only be changed in income.csv itself.'); return; }
+  const money = v => (typeof v === 'number' ? formatChf(v, { decimals: 2 }) : '—');
+  if (!confirm(`Delete income for ${r.month}?\n\nNet income ${money(r.netIncome)} · Bank balance ${money(r.bankBalance)}\n\nThe next month's Balance Diff is recalculated.`)) return;
+  try {
+    const toGithub = await deleteIncomeMonth(r.month);
+    await refreshFromStorage();
+    toast(`✓ Income ${r.month} deleted${toGithub ? ' on GitHub' : ' in this browser'}`);
+  } catch (e) {
+    alert(`Couldn't delete: ${e.message}`);
+  }
 }
 
 function buildSubCategoryRows(payments) {
