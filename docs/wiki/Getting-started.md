@@ -1,5 +1,8 @@
 # Getting started
 
+On the very first start FinTool asks whether to **import your data** or to **import the demo
+data** (to look around first).
+
 ## 1. Your data folder
 
 FinTool reads four CSV files from a folder in a GitHub repository — best a **private** one:

@@ -709,6 +709,51 @@ async function reloadData(types) {
   toast(`↻ New ${types.map(t => `${t}.csv`).join(', ')} pulled from GitHub`);
 }
 
+// First start (no data yet): choose between importing your own data and the demo.
+function showWelcome(openImport) {
+  document.getElementById('welcome-modal')?.remove();
+  const m = document.createElement('div');
+  m.id = 'welcome-modal';
+  m.className = 'import-modal';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-modal', 'true');
+  m.setAttribute('aria-labelledby', 'welcome-title');
+  m.innerHTML = `
+    <div class="import-backdrop"></div>
+    <div class="import-dialog welcome-dialog">
+      <h2 id="welcome-title">Welcome to FinTool</h2>
+      <p class="import-hint">See where your money goes — income, spending by category and every payment, from CSV files you keep in your own GitHub repository.</p>
+      <div class="welcome-options">
+        <button type="button" class="welcome-option" data-choice="mine">
+          <strong>Import my data</strong>
+          <span>Connect your GitHub data folder or drop your CSV files.</span>
+        </button>
+        <button type="button" class="welcome-option" data-choice="demo">
+          <strong>Import demo data</strong>
+          <span>Explore FinTool with anonymized example data (Jan 2025 – Nov 2026). Read-only.</span>
+        </button>
+      </div>
+      <div class="cc-status welcome-status" role="status" aria-live="polite"></div>
+    </div>`;
+  const status = m.querySelector('.welcome-status');
+  m.querySelector('[data-choice=mine]').addEventListener('click', () => { m.remove(); openImport?.(); });
+  m.querySelector('[data-choice=demo]').addEventListener('click', async e => {
+    e.currentTarget.disabled = true;
+    status.className = 'cc-status welcome-status';
+    status.textContent = 'Loading the demo data…';
+    try {
+      await loadDemoData();
+      location.reload();
+    } catch (err) {
+      status.className = 'cc-status welcome-status err';
+      status.textContent = `Couldn't load the demo data: ${err.message}`;
+      e.currentTarget.disabled = false;
+    }
+  });
+  document.body.append(m);
+  m.querySelector('[data-choice=mine]').focus();
+}
+
 async function main(openImport) {
   setStatus('Loading CSVs…');
   try {
@@ -737,8 +782,8 @@ async function main(openImport) {
     console.assert(payments.length >= 100, 'payments rows look low');
   } catch (e) {
     if (e instanceof NoDataError) {
-      setStatus('No data yet — import your own CSVs (or click Demo data in the topbar).');
-      if (openImport) openImport();
+      setStatus('No data yet — import your own data or try the demo.');
+      showWelcome(openImport);
       return;
     }
     setStatus(`Failed to load data: ${e.message}`);

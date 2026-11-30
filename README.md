@@ -32,7 +32,7 @@ npm run dev          # http://localhost:5173
 
 The app starts empty. Two ways to load data:
 
-1. **Try the demo data** — On first visit with no data, the app prompts you to load the demo data. You can also click the **Demo data** button (flask) in the topbar at any time. The anonymized demo data (Jan 2025 – Nov 2026) lives in [`demo/`](https://github.com/cawoodm/fintool/tree/main/demo) and is fetched at runtime.
+1. **Try the demo data** — On first visit with no data, the app asks whether to import your own data or the demo data. You can also click the **Demo data** button (flask) in the topbar at any time. The anonymized demo data (Jan 2025 – Nov 2026) lives in [`demo/`](https://github.com/cawoodm/fintool/tree/main/demo) and is fetched at runtime.
 
 2. **Import your own** — Click **Import** (or drag CSV files anywhere on the page). See [Data format](#data-format) below.
 

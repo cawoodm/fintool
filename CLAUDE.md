@@ -88,7 +88,7 @@ The active provider is chosen via the `#chat-provider` dropdown (persisted to `/
 - `data/*.csv` — gitignored. Holds the maintainer's real private CSVs. **The app never reads this directory.** It's purely a place humans can stash files they intend to drag-import.
 - `exampledata/` no longer exists; ignore any leftover references.
 
-Loaders read localStorage only. On first visit with empty storage, `main()` catches `NoDataError` and triggers a one-shot demo-data prompt (host-agnostic).
+Loaders read localStorage only. On first visit with empty storage, `main()` catches `NoDataError` and shows the welcome dialog (`app.js:showWelcome`): **Import my data** → the Import dialog, **Import demo data** → `loadDemoData()`.
 
 Date format is **DD.MM.YYYY** in `income.csv:Month` (interpreted as month-of-year) and `payments.csv:Date`. `categories.csv:Month` uses ISO `YYYY-MM`. Currency parsing strips `CHF`, commas, and whitespace; null/undefined returns `null` (rendered as empty cells, ignored by Chart.js).
 

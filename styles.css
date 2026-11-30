@@ -670,3 +670,13 @@ table.data th.col-actions, table.data td.col-actions { width: 76px; min-width: 7
 .help-link { border-radius: 6px; color: var(--muted); text-decoration: none; }
 .help-link:hover, .help-link:focus-visible { background: var(--accent-light); color: var(--accent); outline: none; }
 
+
+/* First start: "Import my data" / "Import demo data" */
+.welcome-dialog { width: 560px; display: flex; flex-direction: column; gap: 12px; }
+.welcome-dialog h2 { margin: 0; font-size: 18px; }
+.welcome-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .welcome-options { grid-template-columns: 1fr; } }
+.welcome-option { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.welcome-option strong { font-size: 15px; color: var(--accent); }
+.welcome-option span { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.welcome-option:hover, .welcome-option:focus-visible { border-color: var(--accent); background: var(--accent-light); outline: none; }
