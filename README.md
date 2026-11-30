@@ -52,7 +52,7 @@ Pie + stacked bar of expenses broken down by category, plus a sortable table tha
 
 ### Payments
 
-Every transaction, filterable by source, category, subcategory, date range, and full-text search. Column-level filters support `>100`, `<50`, `=0` for numeric columns. Sum updates live with the filter.
+Every transaction, filterable by source, category, subcategory, date range, and full-text search. Column-level filters support `>100`, `<50`, `=0` for numeric columns and `>2026-11-08` or `2026-11-08 - 2026-11-12` for dates. Sum updates live with the filter.
 
 ![Payments tab](docs/screenshots/payments.png)
 

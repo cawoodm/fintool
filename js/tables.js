@@ -25,6 +25,39 @@ function rowMatchesGlobal(row, columns, q) {
 const EXACT = '\u0001';
 const OTHER = '\u0002other';
 
+// Date column filter: ">2026-11-08", ">=2026-11", "<2026", "=2026-11-08",
+// "2026-11-08 - 2026-11-12" (also "..", "–", "to"; inclusive). A date may be YYYY, YYYY-MM,
+// YYYY-MM-DD or DD.MM.YYYY; a month/year covers all of it ("<=2026-11" includes Nov 30).
+// Returns a predicate for ISO date strings, or null when f isn't a date expression
+// (then the filter is plain "contains" text).
+const DATE_PART = String.raw`(\d{4}(?:-\d{1,2}(?:-\d{1,2})?)?|\d{1,2}\.\d{1,2}\.\d{4})`;
+const DATE_RANGE = new RegExp(`^\\s*${DATE_PART}\\s*(?:-|–|—|\\.\\.|to|bis)\\s*${DATE_PART}\\s*$`, 'i');
+const DATE_CMP = new RegExp(`^\\s*(>=|<=|>|<|=)\\s*${DATE_PART}\\s*$`);
+function isoPrefix(d) {
+  const eu = d.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (eu) return `${eu[3]}-${eu[2].padStart(2, '0')}-${eu[1].padStart(2, '0')}`;
+  return d.split('-').map((x, i) => (i ? x.padStart(2, '0') : x)).join('-');
+}
+const END = '\uffff'; // "2026-11" + END sorts after every day of November
+export function dateFilter(f) {
+  let m = String(f).match(DATE_RANGE);
+  if (m) {
+    let [a, b] = [isoPrefix(m[1]), isoPrefix(m[2])];
+    if (a > b) [a, b] = [b, a];
+    return v => v >= a && v <= b + END;
+  }
+  m = String(f).match(DATE_CMP);
+  if (!m) return null;
+  const d = isoPrefix(m[2]);
+  switch (m[1]) {
+    case '>': return v => v > d + END;
+    case '>=': return v => v >= d;
+    case '<': return v => v < d;
+    case '<=': return v => v <= d + END;
+    default: return v => v.startsWith(d);
+  }
+}
+
 function rowMatchesColFilters(row, columns, filters) {
   for (const c of columns) {
     const f = filters[c.key];
@@ -42,6 +75,8 @@ function rowMatchesColFilters(row, columns, filters) {
       if (op === '<' && !(nv < target)) return false;
       if (op === '>=' && !(nv >= target)) return false;
       if (op === '<=' && !(nv <= target)) return false;
+    } else if (c.type === 'date' && !f.startsWith(EXACT) && dateFilter(f)) {
+      if (v === null || v === undefined || v === '' || !dateFilter(f)(String(v))) return false;
     } else if (f.startsWith(EXACT)) {
       // Picked from a drop-down: exact match ("" = rows where the field is empty).
       if (String(v ?? '') !== f.slice(EXACT.length)) return false;
@@ -113,7 +148,7 @@ export function renderTable(container, rows, columns, opts = {}) {
     inp.type = 'text';
     inp.name = `filter-${c.key}`;
     inp.setAttribute('aria-label', `Filter ${c.label}`);
-    inp.placeholder = c.type === 'number' ? '>100, <50, =0' : 'filter…';
+    inp.placeholder = c.type === 'number' ? '>100, <50, =0' : c.type === 'date' ? '>2026-11-08, 2026-11-01 - 2026-11-15' : 'filter…';
     inp.addEventListener('input', () => {
       colFilters[c.key] = inp.value;
       persist();

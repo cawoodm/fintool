@@ -9,6 +9,8 @@ Every payment, newest first. The badges show how many rows match and their sum.
 - **Search** box: text and notes.
 - **Source**: the account (e.g. CC = credit card, BANK).
 - **Column filters** under the headings: type text, or `>100`, `<50`, `=0` for amounts.
+  Dates take `>2026-11-08`, `<=2026-11` (a month or year counts as a whole) or a range
+  `2026-11-08 - 2026-11-12` (also `..`, or `8.11.2026 - 12.11.2026`; inclusive).
   Drop-down filters start with **(All)** and **(Blanks)** (rows where that field is empty);
   *Other…* lets you type.
 - All filters are remembered.
