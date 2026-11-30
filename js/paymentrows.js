@@ -42,13 +42,19 @@ export function validIsoDate(s) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
-// Row in the review UI: { date (ISO), text, amount, category, subcategory, notes }.
+// Row in the review UI: { date (ISO), text, amount, actual, category, subcategory, notes }.
+// Amount may be empty when Actual is filled (Salary, Transfer… — moved money that isn't
+// spending); at least one of the two is required.
 export function validateRow(r, { period } = {}) {
   const e = [];
   if (!validIsoDate(r.date)) e.push('invalid date');
   else if (period && !r.date.startsWith(period)) e.push(`date outside ${period}`);
   if (!String(r.text || '').trim()) e.push('text required');
-  if (Number.isNaN(toMinor(r.amount))) e.push('amount must be like 12.50');
+  const amt = String(r.amount ?? '').trim();
+  const act = String(r.actual ?? '').trim();
+  if (!amt && !act) e.push('amount or actual required');
+  if (amt && Number.isNaN(toMinor(amt))) e.push('amount must be like 12.50');
+  if (act && Number.isNaN(toMinor(act))) e.push('actual must be like 12.50');
   return e;
 }
 
@@ -60,7 +66,7 @@ function csvField(v) {
 }
 
 // "16.90" → "16.9", "5.00" → "5" — matches the existing file's style.
-const plainAmount = a => String(Number(a));
+const plainAmount = a => (String(a ?? '').trim() === '' ? '' : String(Number(a)));
 
 export function toPaymentRecord(r, source) {
   return {
@@ -72,7 +78,7 @@ export function toPaymentRecord(r, source) {
     SubCategory: (r.subcategory || '').trim(),
     Notes: (r.notes || '').trim().replace(/[\r\n]+/g, ' '),
     Balance: '',
-    Actual: '',
+    Actual: plainAmount(r.actual),
   };
 }
 

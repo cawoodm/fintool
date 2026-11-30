@@ -198,7 +198,7 @@ async function saveReason(month, category, reason) {
 function buildSubCategoryRows(payments) {
   const map = new Map();
   for (const p of payments) {
-    if (!p.subCategory) continue;
+    if (!p.subCategory || typeof p.amount !== 'number') continue; // Actual-only rows aren't spending
     const month = (p.date || '').slice(0, 7);
     if (!month) continue;
     const key = `${month}|${p.category}|${p.subCategory}`;
@@ -331,6 +331,7 @@ function renderPaymentsTab() {
     { key: 'subCategory', label: 'SubCategory', type: 'string', filterSelect: true },
     { key: 'notes', label: 'Notes', type: 'string' },
     { key: 'balance', label: 'Balance', type: 'number', decimals: 2 },
+    { key: 'actual', label: 'Actual', type: 'number', decimals: 2 },
   ];
   const filtered = filterByDateString(state.payments, state.dateRange);
   const badge = document.getElementById('badge-payments');

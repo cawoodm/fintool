@@ -214,3 +214,15 @@ describe('rejected token memory', () => {
     expect(isRejectedToken(bad)).toBe(false);
   });
 });
+
+describe('Actual instead of Amount', () => {
+  it('a row needs an Amount or an Actual; Actual is written to its column', async () => {
+    const { validateRow, toPaymentRecord, serializeRecord } = await import('../js/paymentrows.js');
+    const base = { date: '2026-11-25', text: 'Salary ACME', category: 'Salary', subcategory: '', notes: '' };
+    expect(validateRow({ ...base, amount: '', actual: '' })).toEqual(['amount or actual required']);
+    expect(validateRow({ ...base, amount: '', actual: '-6500.50' })).toEqual([]);
+    expect(validateRow({ ...base, amount: '', actual: 'x' })).toEqual(['actual must be like 12.50']);
+    expect(serializeRecord(toPaymentRecord({ ...base, amount: '', actual: '-6500.50' }, 'SGKB'))).toBe('SGKB,25.11.2026,Salary ACME,,Salary,,,,-6500.5');
+    expect(serializeRecord(toPaymentRecord({ ...base, amount: '12.5', actual: '' }, 'CC'))).toBe('CC,25.11.2026,Salary ACME,12.5,Salary,,,,');
+  });
+});

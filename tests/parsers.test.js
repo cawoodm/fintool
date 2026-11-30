@@ -225,6 +225,17 @@ describe('loadPayments — examples/payments.csv', () => {
     expect(rows.some(r => r.category === 'Transfer')).toBe(false);
   });
 
+  it('keeps rows that have only an Actual (moved money, not spending)', async () => {
+    localStorage.setItem('/fintool/payments.csv', [
+      'Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual',
+      'Bank,25.06.2026,Pay cheque,,Salary,,,,-6500',
+      'CC,02.06.2026,Shop,12.5,Food,,,,',
+    ].join('\n'));
+    const rows = await loadPayments();
+    expect(rows.find(r => r.category === 'Salary')).toMatchObject({ amount: null, actual: -6500 });
+    expect(rows).toHaveLength(2);
+  });
+
   it('filterByDateString narrows to the given window', async () => {
     const rows = await loadPayments();
     const window = { preset: 'custom', start: '2026-03-01', end: '2026-04-30' };

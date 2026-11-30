@@ -94,12 +94,12 @@ export function applyRecategorization(text, changes) {
   return { text: bom + lines.join(eol), applied, missing, months: [...months].sort() };
 }
 
-const plainAmount = a => String(Number(a));
+const plainAmount = a => (String(a ?? '').trim() === '' ? '' : String(Number(a)));
 const isoToEu = iso => { const [y, m, d] = String(iso).split('-'); return `${d}.${m}.${y}`; };
 
 // Edit or delete whole payments. changes: [{ payment, values }] where values is
 // { source, date: ISO, text, amount, category, subcategory, notes } (edit) or null (delete).
-// Fields 1–7 of the matched line are rewritten (Balance/Actual kept as they were); a deleted
+// Fields 1–7 (and Actual when given) of the matched line are rewritten (Balance kept); a deleted
 // line is removed. Returns { text, applied, missing, months } (old and new months).
 export function applyPaymentEdits(text, changes) {
   const bom = text.startsWith('﻿') ? '﻿' : '';
@@ -136,6 +136,7 @@ export function applyPaymentEdits(text, changes) {
     const vals = [v.source, isoToEu(v.date), String(v.text ?? '').trim().replace(/\s+/g, ' '), plainAmount(v.amount),
       v.category, v.subcategory, String(v.notes ?? '').replace(/[\r\n]+/g, ' ')];
     vals.forEach((x, j) => { f[j] = quote(String(x ?? '').trim()); });
+    if ('actual' in v) f[8] = quote(plainAmount(v.actual)); // Actual (column 9); Balance (8) kept
     lines[i] = f.join(',');
     if (v.date) months.add(v.date.slice(0, 7));
   }

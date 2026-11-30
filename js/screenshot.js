@@ -417,6 +417,7 @@ function fromParsed(t) {
     category: '',
     subcategory: '',
     notes: '',
+    actual: '',
     pending: t.status === 'pending',
     warnings: t.warnings || [],
   };
@@ -441,7 +442,10 @@ function changedFields(r) {
   if (src && src !== String(p.source ?? '').trim()) out.push(['Source', p.source || '—', src]);
   if (r.date !== p.date) out.push(['Date', isoToEu(p.date), validIsoDate(r.date) ? isoToEu(r.date) : r.date]);
   if (normT(r.text) !== normT(p.text)) out.push(['Text', p.text, normT(r.text)]);
-  if (toMinor(r.amount) !== Math.round(Number(p.amount) * 100)) out.push(['Amount', Number(p.amount).toFixed(2), r.amount]);
+  const minorOf = v => (v === null || v === undefined || String(v).trim() === '' ? null : typeof v === 'number' ? Math.round(v * 100) : toMinor(String(v).trim()));
+  const money = v => (typeof v === 'number' ? v.toFixed(2) : '—');
+  if (minorOf(r.amount) !== minorOf(p.amount)) out.push(['Amount', money(p.amount), String(r.amount ?? '').trim() || '—']);
+  if (minorOf(r.actual) !== minorOf(p.actual)) out.push(['Actual', money(p.actual), String(r.actual ?? '').trim() || '—']);
   if (canonicalCategory(r.category) !== r.origCategory || canonicalSub(r.category, r.subcategory) !== r.origSub) {
     out.push(['Category', [r.origCategory || '—', r.origSub].filter(Boolean).join(' / '), [canonicalCategory(r.category) || '—', r.subcategory].filter(Boolean).join(' / ')]);
   }
@@ -674,7 +678,7 @@ function rowMatchesSearch(r, q) {
   const amt = String(r.amount ?? '');
   const n = Number(amt);
   const hay = [d, eu, r.text, amt, Number.isFinite(n) && amt !== '' ? String(n) : '', r.category || 'Unclassified', r.subcategory,
-    r.notes, r.source, $.source?.value].map(v => String(v ?? '')).join('\u0001').toLowerCase();
+    r.notes, r.actual, r.source, $.source?.value].map(v => String(v ?? '')).join('\u0001').toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w));
 }
 
@@ -782,7 +786,8 @@ function renderRowsNow() {
         input('date', 'Date', { type: 'date' }),
         src,
         input('text', 'Text'),
-        input('amount', 'Amount', { inputMode: 'decimal' }),
+        input('amount', 'Amount', { inputMode: 'decimal', placeholder: r.actual ? '—' : '' }),
+        input('actual', 'Actual', { inputMode: 'decimal', placeholder: 'optional', title: 'For moved money that isn\'t spending (Salary, Transfer …): fill Actual and leave Amount empty' }),
         cat,
         sub,
         input('notes', 'Notes', { placeholder: 'optional' })),
@@ -914,7 +919,7 @@ function googleSearch(text) {
 function addManualRow() {
   const period = $.period.value || thisMonth();
   const date = today().startsWith(period) ? today() : `${period}-01`;
-  const row = { date, text: '', amount: '', category: '', subcategory: '', notes: '', pending: false, warnings: [] };
+  const row = { date, text: '', amount: '', actual: '', category: '', subcategory: '', notes: '', pending: false, warnings: [] };
   state.rows.push(row);
   state.dupOnly = false; // show the new row
   state.search = ''; $.search.value = '';
@@ -1062,7 +1067,7 @@ async function saveRecategorization() {
     label: `Recategorize ${recat.length} payment${recat.length === 1 ? '' : 's'}` });
   if (edits.length) ops.push({ kind: 'edit', months,
     changes: edits.map(r => ({ payment: plain(r.payment), values: r.deleted ? null : {
-      source: String(r.source ?? '').trim() || r.payment.source, date: r.date, text: r.text, amount: String(r.amount).trim(),
+      source: String(r.source ?? '').trim() || r.payment.source, date: r.date, text: r.text, amount: String(r.amount ?? '').trim(), actual: String(r.actual ?? '').trim(),
       category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory), notes: r.notes || '' } })),
     label: [nEdit - recat.length > 0 && `Edit ${nEdit - recat.length} payment${nEdit - recat.length === 1 ? '' : 's'}`, nDel && `delete ${nDel}`].filter(Boolean).join(', ') });
 
@@ -1131,7 +1136,8 @@ export async function openRecategorize(payments) {
     return {
       payment: p,
       source: p.source || '',
-      date: p.date, text: p.text, amount: Number(p.amount).toFixed(2), notes: p.notes || '',
+      date: p.date, text: p.text, amount: typeof p.amount === 'number' ? p.amount.toFixed(2) : '',
+      actual: typeof p.actual === 'number' ? p.actual.toFixed(2) : '', notes: p.notes || '',
       category: cat, subcategory: p.subCategory || '',
       origCategory: canonicalCategory(cat), origSub: p.subCategory || '',
       warnings: [],

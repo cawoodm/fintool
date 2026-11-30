@@ -81,3 +81,15 @@ describe('applyPaymentEdits', () => {
     expect(r.text).toBe(TEXT);
   });
 });
+
+describe('applyPaymentEdits with Actual', () => {
+  it('moves an Amount into Actual (Amount empty), Balance kept', () => {
+    const TEXT = 'Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual\nBANK,25.11.2026,Pay,-6500,Salary,,,9000,\n';
+    const pay = { source: 'BANK', date: '2026-11-25', text: 'Pay', amount: -6500, category: 'Salary', subCategory: '' };
+    const r = applyPaymentEdits(TEXT, [{ payment: pay, values: { source: 'BANK', date: '2026-11-25', text: 'Pay', amount: '', actual: '-6500', category: 'Salary', subcategory: '', notes: '' } }]);
+    expect(r.text).toBe('Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual\nBANK,25.11.2026,Pay,,Salary,,,9000,-6500\n');
+    // …and the moved row is still found by its (now empty) Amount
+    const again = applyPaymentEdits(r.text, [{ payment: { ...pay, amount: null }, values: null }]);
+    expect(again.applied).toBe(1);
+  });
+});

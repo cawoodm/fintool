@@ -27,6 +27,9 @@ Every transaction can be corrected before saving. The list is sorted by date.
 
 - **Source** (next to the date): the account — pre-filled from what was recognised (e.g. `SPARK`
   for a Sparkasse screenshot) or the Source chosen at the top; change it per transaction if needed.
+- **Actual**: for money that is moved rather than spent — salary, transfers between your
+  accounts, card repayments — clear *Amount* and put the value into *Actual*. Such entries are
+  kept and can be managed, but don't count as spending.
 - **Category / SubCategory**: pick from your existing ones or *Other…*. Rules from
   [mappings](Mappings.md) fill them automatically.
 - **🔍** next to the text searches the web for an unknown merchant.

@@ -130,7 +130,7 @@ function buildPaymentsCsv(payments, dateRange, filters) {
   const groups = new Map();
   for (const p of filtered) {
     const month = (p.date || '').slice(0, 7);
-    if (!month) continue;
+    if (!month || typeof p.amount !== 'number') continue; // Actual-only rows aren't spending
     const key = `${month}|${p.category}|${p.subCategory}`;
     const e = groups.get(key) || {
       month, category: p.category, subCategory: p.subCategory,

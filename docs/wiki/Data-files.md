@@ -14,7 +14,8 @@ All files are plain CSV (comma-separated, UTF-8). FinTool keeps your files' form
 | Category | `Food` | empty = *Unclassified* |
 | SubCategory | `Groceries` | optional |
 | Notes | | optional |
-| Balance, Actual | | optional |
+| Balance | | optional |
+| Actual | `-6500` | instead of Amount for moved money (Salary, Transfer …) — not counted as spending |
 
 ## income.csv
 

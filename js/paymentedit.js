@@ -24,7 +24,7 @@ const h = (tag, props = {}, ...children) => {
   return e;
 };
 
-const fmtAmount = n => (Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '');
+const fmtAmount = n => (n === null || n === undefined || n === '' ? '' : Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '');
 const euDate = iso => (iso ? iso.split('-').reverse().join('.') : '');
 
 // payment: a row of state.payments. categories: Map(category → Set(subcategories)).
@@ -38,6 +38,7 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
     date: payment.date || '',
     text: payment.text || '',
     amount: fmtAmount(payment.amount),
+    actual: fmtAmount(payment.actual),
     category: payment.category === 'Unclassified' ? '' : (payment.category || ''),
     subcategory: payment.subCategory || '',
     notes: payment.notes || '',
@@ -60,12 +61,13 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
   const body = del
     ? h('div', { className: 'pe-summary' },
         h('div', { className: 'pe-sum-text', textContent: payment.text }),
-        h('div', { className: 'pe-sum-meta', textContent: `${euDate(payment.date)} · ${payment.source || '—'} · CHF ${fmtAmount(payment.amount)} · ${payment.category || 'Unclassified'}${payment.subCategory ? ` / ${payment.subCategory}` : ''}` }))
+        h('div', { className: 'pe-sum-meta', textContent: `${euDate(payment.date)} · ${payment.source || '—'} · CHF ${fmtAmount(payment.amount) || '—'}${typeof payment.actual === 'number' ? ` (actual ${fmtAmount(payment.actual)})` : ''} · ${payment.category || 'Unclassified'}${payment.subCategory ? ` / ${payment.subCategory}` : ''}` }))
     : h('div', { className: 'pe-grid' },
         field('date', 'Date', { type: 'date', required: true }),
         field('source', 'Source', { list: 'pe-sources' }),
         field('text', 'Text', { required: true }),
-        field('amount', 'Amount', { inputMode: 'decimal', required: true }),
+        field('amount', 'Amount', { inputMode: 'decimal' }),
+        field('actual', 'Actual', { inputMode: 'decimal', placeholder: 'optional — instead of Amount for Salary, Transfer …' }),
         field('category', 'Category', { list: 'pe-cats', placeholder: 'Unclassified' }),
         field('subcategory', 'SubCategory', { list: 'pe-subs' }),
         field('notes', 'Notes', { placeholder: 'optional' }));
@@ -73,7 +75,7 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
   saveBtn.addEventListener('click', async () => {
     let values = null;
     if (!del) {
-      values = { ...v, source: v.source.trim(), text: v.text.trim(), amount: String(v.amount).trim().replace(/['’\s]/g, ''), category: v.category.trim(), subcategory: v.subcategory.trim(), notes: v.notes.trim() };
+      values = { ...v, source: v.source.trim(), text: v.text.trim(), amount: String(v.amount).trim().replace(/['’\s]/g, ''), actual: String(v.actual).trim().replace(/['’\s]/g, ''), category: v.category.trim(), subcategory: v.subcategory.trim(), notes: v.notes.trim() };
       const errs = validateRow(values);
       if (errs.length) { status.className = 'cc-status err'; status.textContent = `Please fix: ${errs.join(', ')}.`; return; }
     }

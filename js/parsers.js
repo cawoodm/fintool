@@ -110,9 +110,10 @@ export async function loadPayments() {
       balance: parseChf(r.Balance),
       actual: parseChf(r.Actual),
     }))
-    // Drop rows with a valid date but no Amount (e.g. Salary / Transfer balance
-    // entries) — they aren't real payments. Note: 0 is kept (parseChf('') is null).
-    .filter((p) => p.date && p.amount !== null)
+    // Keep rows with an Amount or an Actual (Salary, Transfer… have only an Actual — they
+    // are shown and editable but don't count as spending). Rows with neither (balance
+    // markers) are dropped. Note: 0 is kept (parseChf('') is null).
+    .filter((p) => p.date && (p.amount !== null || p.actual !== null))
 }
 
 export function filterByDateString(rows, dr, dateField = 'date') {
