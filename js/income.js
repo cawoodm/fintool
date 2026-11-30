@@ -4,7 +4,7 @@
 //
 // income.csv columns: Month,Pensum,Wage,Net Income,Bank Balance,Expenses,Profit/loss,Balance Diff
 //   Month        01.MM.YYYY (one row per month)
-//   Expenses     that month's "Total" in categories.csv (prefilled when available)
+//   Expenses     that month's payments total (prefilled when available)
 //   Profit/loss  Net Income − Expenses
 //   Balance Diff Bank Balance − previous month's Bank Balance
 
@@ -35,7 +35,7 @@ export function computeDerived({ netIncome, expenses, bankBalance, prevBalance }
 }
 
 // Prefill for a month from what's loaded: Pensum/Wage from the latest earlier row,
-// Expenses from categories.csv's Total, previous Bank Balance for Balance Diff.
+// Expenses from the month's calculated category Total, previous Bank Balance for Balance Diff.
 export function suggestIncome(month, incomeRows, categoryRows) {
   const earlier = incomeRows.filter(r => r.month && r.month < month).sort((a, b) => a.month.localeCompare(b.month));
   const last = earlier.at(-1);
@@ -91,7 +91,7 @@ const FIELDS = [
   ['wage', 'Wage', ''],
   ['netIncome', 'Net Income', 'required'],
   ['bankBalance', 'Bank Balance', 'required'],
-  ['expenses', 'Expenses', 'from categories.csv'],
+  ['expenses', 'Expenses', 'from payments'],
   ['profitLoss', 'Profit/loss', 'auto'],
   ['balanceDiff', 'Balance Diff', 'auto'],
 ];

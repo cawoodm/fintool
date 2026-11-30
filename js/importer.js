@@ -1,11 +1,10 @@
 import { getItem, setItem, removeItem } from './storage.js';
 import { dropShareHashIfOutdated } from './share.js';
-import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories, clearOutbox } from './outbox.js';
+import { getOutbox, replayOutbox, clearOutbox } from './outbox.js';
 import { fetchGithubCsvs, cleanToken, testToken } from './github.js';
 
 const KEYS = {
   income: 'income.csv',
-  categories: 'categories.csv',
   payments: 'payments.csv',
 };
 
@@ -20,14 +19,12 @@ const GH_PAT_KEY = 'github_pat';
 export const EXPECTED_HEADERS = {
   income: ['Month', 'Pensum', 'Wage', 'Net Income', 'Bank Balance',
            'Expenses', 'Profit/loss', 'Balance Diff'],
-  categories: ['Month', 'Category', 'Expenses', '%', 'Diff/Reason'],
   payments: ['Source', 'Date', 'Text', 'Amount', 'Category', 'SubCategory',
              'Notes', 'Balance', 'Actual'],
 };
 
 const META = {
   income: { title: 'Income', hint: 'Month · Wage · Net Income · Bank Balance · …' },
-  categories: { title: 'Categories', hint: 'Month · Category · Expenses · % · Diff/Reason · …' },
   payments: { title: 'Payments', hint: 'Date · Text · Amount · Category · SubCategory · …' },
 };
 
@@ -85,7 +82,7 @@ export async function importFromGithub({ url, pat }) {
 
   const blobs = await fetchGithubCsvs(trimmedUrl, trimmedPat);
 
-  for (const type of ['income', 'categories', 'payments']) {
+  for (const type of ['income', 'payments']) {
     const result = validateHeaders(blobs[type], type);
     if (!result.ok) {
       throw new Error(
@@ -96,12 +93,13 @@ export async function importFromGithub({ url, pat }) {
   }
 
   setItem(KEYS.income, blobs.income);
-  setItem(KEYS.categories, blobs.categories);
   // Unpushed local changes (outbox) stay on top of the pulled payments.csv.
   const ops = getOutbox();
   setItem(KEYS.payments, ops.length ? replayOutbox(blobs.payments, ops).text : blobs.payments);
-  if (ops.length) recomputeLocalCategories(getItem(KEYS.payments), outboxMonths(ops));
   if (blobs.mappings != null) setItem('mappings.csv', blobs.mappings); // optional auto-categorisation rules
+  // Diff/Reason notes for the (calculated) categories — optional; follow the folder.
+  if (blobs.reasons != null) setItem('reasons.csv', blobs.reasons); else removeItem('reasons.csv');
+  removeItem('categories.csv'); // categories are calculated now
   setItem(GH_URL_KEY, trimmedUrl);
   // Only ever store a token here; never delete the saved one because a field was blank
   // (clearing the token field itself is the explicit way to remove it).
@@ -132,7 +130,7 @@ export function initImporter(onReload) {
       <p class="import-hint">Stored in your browser only — nothing is uploaded to any server.</p>
       <div class="github-import">
         <div class="gh-title">Import from a GitHub folder</div>
-        <div class="gh-hint">Paste a link to a folder containing income.csv, categories.csv &amp; payments.csv (e.g. github.com/owner/repo/tree/main/path). The URL and token are saved in this browser only.</div>
+        <div class="gh-hint">Paste a link to a folder containing income.csv &amp; payments.csv (e.g. github.com/owner/repo/tree/main/path). The URL and token are saved in this browser only.</div>
         <div class="gh-row">
           <input type="url" id="gh-url" class="gh-input" placeholder="https://github.com/owner/repo/tree/main/path" />
           <span class="gh-pat-wrap">
@@ -170,7 +168,7 @@ export function initImporter(onReload) {
     <div class="drop-overlay-card">
       <div class="drop-overlay-title">Drop CSV files anywhere</div>
       <div class="drop-overlay-hint">
-        Each file is matched by its header row — income, categories, or payments —
+        Each file is matched by its header row — income or payments —
         and replaces that dataset in localStorage. Headers must match exactly (extras allowed).
       </div>
     </div>

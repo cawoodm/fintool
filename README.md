@@ -12,7 +12,7 @@ You can host the site yourself or try it out at: https://cawoodm.github.io/finto
 
 ## Highlights
 
-- **Drop in your CSVs and go.** Three files — `income.csv`, `categories.csv`, `payments.csv` — with the headers you'd already export from a spreadsheet. Drag them onto the page; they're stored in your browser's localStorage.
+- **Drop in your CSVs and go.** Two files — `income.csv` and `payments.csv` (categories are calculated from them) — with the headers you'd already export from a spreadsheet. Drag them onto the page; they're stored in your browser's localStorage.
 - **Four views on the same data.** Overview KPIs and balance trend, Categories with pie + stacked bar, Payments as a fully-filterable table, and a Chat tab that talks to your data.
 - **Global Date Range.** Filter every tab and every chat send to _Last 6 / 12 / 24 months_ or _All time_ with one dropdown in the top bar.
 - **Talk to your data.** The Chat tab calls Claude directly from the browser. Multi-turn conversations persist across reloads. Aggregated payment data and prompt caching keep follow-up turns under common rate limits.
@@ -83,7 +83,7 @@ Only the saved CSV rows go to GitHub — never the image or OCR text. The Tesser
 
 ### Recategorize
 
-The **Edit / recategorize** button on the Payments tab opens the import dialog with exactly the payments the table currently shows (search, Source, column and header filters all apply). Every field can be edited, the trash icon marks a payment for deletion, and categories can also be set in bulk (*Set all …*) or with **Apply mappings** (rules from `mappings.csv`). Saving rewrites only the changed rows in `payments.csv` (rows with only a new category get just those two fields rewritten; everything else stays byte-for-byte) and recomputes `categories.csv` for the affected months.
+The **Edit / recategorize** button on the Payments tab opens the import dialog with exactly the payments the table currently shows (search, Source, column and header filters all apply). Every field can be edited, the trash icon marks a payment for deletion, and categories can also be set in bulk (*Set all …*) or with **Apply mappings** (rules from `mappings.csv`). Saving rewrites only the changed rows in `payments.csv` (rows with only a new category get just those two fields rewritten; everything else stays byte-for-byte).
 
 ### Auto-sync
 
@@ -116,15 +116,14 @@ Month,Pensum,Wage,Net Income,Bank Balance,Expenses,Profit/loss,Balance Diff
 
 One row per month. `Month` is `DD.MM.YYYY` (Swiss/European format) — the day part is decorative; the row represents a month.
 
-### `categories.csv`
+### Categories (calculated) and `reasons.csv`
+
+Categories are not a file: FinTool calculates them from `payments.csv` (sum per month and category, share of the month, `vs 3M avg` = 1 − Expenses ÷ the category's average over the previous 3 months) and `income.csv` (the `Total` row's Net Income and difference). The only thing you write is a **Diff/Reason** note per month and category — edited with the pencil in the Categories tab and kept in an optional `reasons.csv`:
 
 ```
-Month,Category,Expenses,%,Income,Diff/Reason,Vs 3M Avg
-2026-01,Total,4011.22,1,6512.32,2501.10,
-2026-01,Flat,2002.74,0.499285,,,0.0412
+Month,Category,Reason
+2026-01,Flat,Annual insurance paid
 ```
-
-Long format: one row per `(Month, Category)`. `Total` rows carry income (Net Income) and diff (Income − Expenses). `Vs 3M Avg` (optional last column) = 1 − Expenses ÷ the category's average over the previous 3 months — positive means below the average; shown in the Categories tab as `vs 3M avg` (e.g. `+22%` = 22% above). Files without the column still work (older files kept that ratio in `Income` on category rows). `Month` here uses ISO `YYYY-MM`.
 
 ### `payments.csv`
 
@@ -168,7 +167,7 @@ All persistent state lives under a single namespace:
 | `/fintool/chat_messages`                                | Persisted conversation    |
 | `/fintool/chat_history`                                 | Recent prompts dropdown   |
 | `/fintool/active_tab`                                   | Last-active tab on reload |
-| `/fintool/income.csv` / `categories.csv` / `payments.csv` | Imported CSV text       |
+| `/fintool/income.csv` / `payments.csv` / `reasons.csv` / `mappings.csv` | Imported CSV text |
 
 ---
 

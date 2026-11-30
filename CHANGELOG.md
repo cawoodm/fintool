@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 30.11.2026 (v0.35.0 – v0.37.0)
+# 30.11.2026 (v0.35.0 – v0.38.0)
 
+- **v0.38.0** · categories.csv is gone: the Categories tab is now **calculated** from payments.csv (sums, shares, vs 3M avg) and income.csv (Total row), so it's always in step — no more recomputing after imports or edits. Every category gets its own row (e.g. Insurance is no longer folded into Unclassified). The only thing you write is the **Diff/Reason** note: click a category row → pencil; notes are kept in a small reasons.csv in the data folder
 - **v0.37.0** · First start: a welcome dialog asks whether to **Import my data** (the Import dialog as before) or **Import demo data** (the anonymized demo, read-only)
 - **v0.36.0** · Import / Edit dialog: every transaction has its own **Source** drop-down (next to the date). It's pre-filled with the detected source (SGKB, SPARK, CC statement) or the Source chosen at the top, and can be changed per transaction — also when editing existing payments
 - **v0.35.0** · Income table: click a row to get a pencil and a trash icon. The pencil edits that month (same form as "+ Add income"), the trash deletes it after a confirmation; the next month's Balance Diff is recalculated either way. Saved to GitHub like Add income

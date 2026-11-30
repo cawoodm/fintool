@@ -5,13 +5,13 @@ data** (to look around first).
 
 ## 1. Your data folder
 
-FinTool reads four CSV files from a folder in a GitHub repository — best a **private** one:
+FinTool reads CSV files from a folder in a GitHub repository — best a **private** one:
 
 | File | What |
 |---|---|
 | `payments.csv` | every payment (required) |
 | `income.csv` | one row per month: income, bank balance |
-| `categories.csv` | spending per category and month (kept up to date by FinTool) |
+| `reasons.csv` | optional notes on the (calculated) categories |
 | `mappings.csv` | optional rules that categorise imports automatically |
 
 See [Data files](Data-files.md) for the columns.

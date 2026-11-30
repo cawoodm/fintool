@@ -76,9 +76,10 @@ export function githubErrorDetail(status, statusText, bodyText) {
   return parts.length ? `${head} — ${parts.join('; ')}${docs}` : `${head}${docs}`;
 }
 
-// The fixed set of files FinTool expects — the parsers (parsers.js) require
-// exactly these. We fetch by name rather than listing the directory.
-const FILES = ['income.csv', 'categories.csv', 'payments.csv'];
+// The files FinTool needs — the parsers (parsers.js) require these. Categories are
+// calculated from them (js/categories.js); mappings.csv and reasons.csv are optional.
+const FILES = ['income.csv', 'payments.csv'];
+const OPTIONAL_FILES = ['mappings.csv', 'reasons.csv'];
 
 // Parse a github.com URL into { owner, repo, branch, path }.
 // Accepts a directory "tree" URL, e.g.
@@ -175,8 +176,14 @@ export async function listDataFolder(loc, pat) {
   if (!res.ok) throw fail(res, text, `listing ${loc.path || '/'}`, token);
   if (!Array.isArray(json)) throw new GithubError(`${loc.path} is not a folder.`, { kind: 'other' });
   const out = {};
-  for (const e of json) if ((FILES.includes(e.name) || e.name === 'mappings.csv') && e.type === 'file') out[e.name] = e.sha;
+  for (const e of json) if ((FILES.includes(e.name) || OPTIONAL_FILES.includes(e.name)) && e.type === 'file') out[e.name] = e.sha;
   return out;
+}
+
+// An optional file from the data folder: its text, or null when it doesn't exist.
+export async function fetchOptional(loc, file, pat) {
+  try { return await fetchOne(loc, file, pat); }
+  catch (e) { if (/not found/i.test(e.message)) return null; throw e; }
 }
 
 // Optional mappings.csv from the same folder: its text, or null when it doesn't exist.
@@ -189,11 +196,12 @@ export async function fetchMappings(loc, pat) {
 // payments } text blobs. Does NOT touch storage — the caller validates and saves.
 export async function fetchGithubCsvs(url, pat) {
   const loc = parseGithubUrl(url);
-  const [income, categories, payments, mappings] = await Promise.all([
+  const [income, payments, mappings, reasons] = await Promise.all([
     ...FILES.map((f) => fetchOne(loc, f, pat)),
     fetchMappings(loc, pat).catch(() => null), // optional — never fails the import
+    fetchOptional(loc, 'reasons.csv', pat).catch(() => null),
   ]);
-  return { income, categories, payments, mappings };
+  return { income, payments, mappings, reasons };
 }
 
 // ---------------------------------------------------------------------------
@@ -401,7 +409,6 @@ export async function appendCsvLine(loc, pat, file, line, { check, message } = {
 
 // Rewrite `<data folder>/<file>` on GitHub as transform(latestText) → newText, with a
 // fresh read and SHA-guarded PUT, retrying on conflict. Returns { text, changed }.
-// Used to keep categories.csv in step after payments.csv changed.
 // createIfMissing: a missing file is treated as empty and created.
 export async function updateRepoCsv(loc, pat, file, transform, { message, createIfMissing = false } = {}) {
   const path = loc.path ? `${loc.path}/${file}` : file;

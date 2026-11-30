@@ -146,8 +146,17 @@ describe('loadIncome — examples/income.csv', () => {
   });
 });
 
-describe('loadCategories — examples/categories.csv', () => {
-  beforeEach(() => seedFromExamples('categories.csv'));
+describe('loadCategories — calculated from examples/payments.csv + income.csv', () => {
+  beforeEach(() => { seedFromExamples('payments.csv'); seedFromExamples('income.csv'); });
+
+  it('has a Total row per month that equals the sum of its categories', async () => {
+    const rows = await loadCategories();
+    for (const t of rows.filter(r => r.category === 'Total')) {
+      const sum = rows.filter(r => r.month === t.month && r.category !== 'Total').reduce((a, r) => a + r.expenses, 0);
+      expect(t.expenses).toBeCloseTo(sum, 1);
+      expect(t.pct).toBe(1);
+    }
+  });
 
   it('parses many rows (>= 25)', async () => {
     const rows = await loadCategories();

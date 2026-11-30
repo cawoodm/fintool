@@ -8,9 +8,10 @@ import { startAutoSync } from './sync.js';
 import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
 import { openPaymentEditor } from './paymentedit.js';
 import { openIncomeDialog, deleteIncomeMonth } from './income.js';
+import { setReason } from './categories.js';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue, shareLinkId, seenShareLink, rememberShareLink, shareLinkOutdated, clearShareHash } from './share.js';
-import { isRejectedToken, tokenFingerprint } from './github.js';
+import { isRejectedToken, tokenFingerprint, parseGithubUrl, checkWritableRepo, updateRepoCsv } from './github.js';
 
 // fromMonth/toMonth are YYYY-MM strings, either may be '' / null (open-ended).
 // '-31' is a deliberate lexical upper bound: string-compares against any real
@@ -130,6 +131,70 @@ async function deleteIncome(r) {
   }
 }
 
+// Edit the Diff/Reason note of a category in a month (reasons.csv: GitHub, or this
+// browser without a folder).
+function editReason(r) {
+  document.getElementById('reason-modal')?.remove();
+  const m = document.createElement('div');
+  m.id = 'reason-modal';
+  m.className = 'import-modal';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-modal', 'true');
+  m.innerHTML = `
+    <div class="import-backdrop"></div>
+    <div class="import-dialog pe-dialog">
+      <div class="import-header"><h2></h2><button type="button" class="import-close" aria-label="Close">✕</button></div>
+      <p class="import-hint"></p>
+      <label class="cc-field">Diff/Reason <input type="text" autocomplete="off" placeholder="e.g. Holiday month, annual fee …" /></label>
+      <div class="cc-status" role="status" aria-live="polite"></div>
+      <div class="pe-actions"><button type="button" class="btn-ghost">Cancel</button><button type="button" class="btn-primary">Save</button></div>
+    </div>`;
+  m.querySelector('h2').textContent = `${r.category} · ${r.month}`;
+  m.querySelector('.import-hint').textContent = `Expenses ${formatChf(r.expenses, { decimals: 2 })} — calculated from the payments. Add a note why this month is different.`;
+  const input = m.querySelector('input');
+  input.value = r.reason || '';
+  const status = m.querySelector('.cc-status');
+  const close = () => m.remove();
+  m.querySelector('.import-backdrop').addEventListener('click', close);
+  m.querySelector('.import-close').addEventListener('click', close);
+  m.querySelector('.btn-ghost').addEventListener('click', close);
+  m.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter') save(); });
+  const saveBtn = m.querySelector('.btn-primary');
+  async function save() {
+    saveBtn.disabled = true;
+    status.className = 'cc-status';
+    status.textContent = getItem('github_url') ? 'Saving to GitHub…' : '';
+    try {
+      const where = await saveReason(r.month, r.category, input.value);
+      close();
+      await refreshFromStorage();
+      toast(`✓ Diff/Reason saved${where}`);
+    } catch (e) {
+      status.className = 'cc-status err';
+      status.textContent = e.message;
+      saveBtn.disabled = false;
+    }
+  }
+  saveBtn.addEventListener('click', save);
+  document.body.append(m);
+  input.focus();
+}
+
+async function saveReason(month, category, reason) {
+  const url = getItem('github_url');
+  if (!url) {
+    setItem('reasons.csv', setReason(getItem('reasons.csv') || '', month, category, reason));
+    return ' in this browser';
+  }
+  const loc = parseGithubUrl(url);
+  const pat = getItem('github_pat');
+  await checkWritableRepo(loc, pat);
+  const res = await updateRepoCsv(loc, pat, 'reasons.csv', t => setReason(t, month, category, reason),
+    { message: `Reason for ${category} ${month}`, createIfMissing: true });
+  setItem('reasons.csv', res.text);
+  return ' on GitHub';
+}
+
 function buildSubCategoryRows(payments) {
   const map = new Map();
   for (const p of payments) {
@@ -139,7 +204,7 @@ function buildSubCategoryRows(payments) {
     const key = `${month}|${p.category}|${p.subCategory}`;
     const entry = map.get(key) || {
       month, category: p.category, subCategory: p.subCategory,
-      expenses: 0, pct: null, reason: '', derived: true, // computed from payments.csv (categories.csv has no subcategories)
+      expenses: 0, pct: null, reason: '', derived: true, // subcategory rows, from payments.csv
     };
     entry.expenses += (p.amount || 0);
     map.set(key, entry);
@@ -188,7 +253,7 @@ function renderCategoriesTab() {
     { key: 'subCategory', label: 'SubCategory', type: 'string' },
     { key: 'expenses', label: 'Expenses', type: 'number', decimals: 0 },
     { key: 'pct', label: '%', type: 'number', decimals: 0, format: v => v === null ? '' : `${Math.round(v * 100)}%` },
-    // From categories.csv "Vs 3M Avg": 1 − this month ÷ avg(previous 3). Shown as how much
+    // "vs 3M avg": 1 − this month ÷ avg(previous 3) (js/categories.js). Shown as how much
     // the month is above (+) or below (−) its 3-month average.
     { key: 'vs3m', label: 'vs 3M avg', type: 'number', colorPositive: true, format: v => v === null || v === undefined ? '' : `${v > 0 ? '−' : v < 0 ? '+' : '±'}${Math.abs(Math.round(v * 100))}%` },
     { key: 'reason', label: 'Diff/Reason', type: 'string' },
@@ -233,6 +298,10 @@ function renderCategoriesTab() {
 
   state.tables.categories = renderTable(document.getElementById('table-categories'), combinedRows, columns, {
     persistKey: 'categories',
+    // Only the Diff/Reason note of a category row can be edited — everything else is
+    // calculated from payments.csv / income.csv (js/categories.js).
+    rowActions: [{ label: 'Edit Diff/Reason', icon: PENCIL, className: 'row-edit', onClick: r => editReason(r) }],
+    rowSelectable: r => !r.derived && r.category !== 'Total',
     rowClass: r => (r.derived ? 'row-sub' : ''),
     sortKey: 'month',
     sortDir: 'desc',
@@ -596,7 +665,7 @@ function applySavedSearch(target) {
   if (s.value && state.tables[target]) state.tables[target].setGlobal(s.value);
 }
 
-// Category options come from categories.csv + payments (minus the 'Total' summary
+// Category options come from the calculated categories + payments (minus the 'Total' summary
 // row). Subcategories live only on payments and cascade from the chosen categories.
 // Selections are restored from the persisted filters on first populate.
 function populateGlobalFilters() {

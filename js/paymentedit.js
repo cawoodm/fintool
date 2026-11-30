@@ -1,13 +1,13 @@
 // Edit / delete a single payment from the Payments table (pencil / trash on the selected row).
 //
-// The change is applied to the local payments.csv straight away (categories.csv recomputed
+// The change is applied to the local payments.csv straight away (categories are calculated
 // for the affected months) and, with a GitHub folder configured, queued in the outbox as an
 // `edit` operation. With "Push to GitHub" checked the outbox is pushed at once (this change
 // plus anything queued before it, in order); unchecked it waits for the header sync button.
 
 import { getItem, setItem } from './storage.js';
 import { applyPaymentEdits } from './recategorize.js';
-import { addToOutbox, pushOutbox, recomputeLocalCategories, pendingCount } from './outbox.js';
+import { addToOutbox, pushOutbox, pendingCount } from './outbox.js';
 import { validateRow } from './paymentrows.js';
 
 let modal = null;
@@ -86,7 +86,6 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
     }
     if (!local.applied) { status.className = 'cc-status err'; status.textContent = 'This payment was not found in payments.csv (changed in the meantime?) — reload and try again.'; return; }
     setItem('payments.csv', local.text);
-    recomputeLocalCategories(local.text, local.months);
     let msg = del ? 'Payment deleted' : 'Payment updated';
     if (hasGithub) {
       addToOutbox({ kind: 'edit', changes: [change], months: local.months, label: `${del ? 'Delete' : 'Edit'} payment ${euDate(payment.date)} ${payment.text}`.slice(0, 120) });

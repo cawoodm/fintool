@@ -1,4 +1,5 @@
 import { getItem } from './storage.js'
+import { computeCategories, parseReasons } from './categories.js'
 
 export function parseChf(value) {
   if (value === null || value === undefined) return null
@@ -85,28 +86,13 @@ export async function loadIncome() {
   )
 }
 
-// Plain ratio cell ("0.3133", "-1.27") → number; "", "-" or text → null.
-function parseRatio(v) {
-  const t = String(v ?? '').trim();
-  if (!t || t === '-') return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
-}
-
+// Categories are calculated from payments.csv (+ Net Income from income.csv for the Total
+// row); the Diff/Reason notes come from reasons.csv. See js/categories.js.
 export async function loadCategories() {
-  const raw = papa(readCsv('categories.csv'))
-  return raw
-    .filter((r) => r.Month && r.Category)
-    .map((r) => ({
-      month: r.Month,
-      category: r.Category,
-      expenses: parseChf(r.Expenses),
-      pct: parsePercent(r['%']),
-      // 1 − Expenses ÷ avg(previous 3 months); positive = below the 3-month average.
-      // Older files kept it in "Income" on category rows — read it from there as fallback.
-      vs3m: parseRatio(r['Vs 3M Avg'] ?? (r.Category !== 'Total' ? r.Income : undefined)),
-      reason: r['Diff/Reason'] || '',
-    }))
+  const payments = await loadPayments()
+  let income = []
+  try { income = await loadIncome() } catch (e) { if (!(e instanceof NoDataError)) throw e }
+  return computeCategories(payments, income, parseReasons(getItem('reasons.csv')))
 }
 
 export async function loadPayments() {

@@ -13,7 +13,7 @@ const DATA = process.argv[2] || path.join(__dirname, '..', '..', '..', 'demo');
 const OUT = path.join(__dirname, '..', 'img');
 fs.mkdirSync(OUT, { recursive: true });
 const URL = 'http://localhost:4173/';
-const files = Object.fromEntries(['payments', 'income', 'categories', 'mappings'].map(f => [`${f}.csv`, fs.readFileSync(path.join(DATA, `${f}.csv`), 'utf8')]));
+const files = Object.fromEntries(['payments', 'income', 'reasons', 'mappings'].map(f => [`${f}.csv`, fs.readFileSync(path.join(DATA, `${f}.csv`), 'utf8')]));
 
 async function setup(browser, { viewport = { width: 1280, height: 800 }, tab = 'overview', isMobile = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: isMobile ? 2 : 1, isMobile, hasTouch: isMobile });

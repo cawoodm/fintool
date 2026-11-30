@@ -81,7 +81,8 @@ export function renderTable(container, rows, columns, opts = {}) {
   // On narrow screens rows render as cards (see styles.css); this column is the card's heading.
   const titleKey = (columns.find(c => c.cardTitle) || columns[0]).key;
   // opts.rowActions: [{ label, icon (SVG path list), className, onClick(row) }] — shown on
-  // the selected row (click a row to select it, again to unselect).
+  // the selected row (click a row to select it, again to unselect). opts.rowSelectable(row)
+  // can limit which rows get them.
   const actions = opts.rowActions || null;
   let selected = null;
 
@@ -215,7 +216,7 @@ export function renderTable(container, rows, columns, opts = {}) {
     for (const r of display) {
       const tr = document.createElement('tr');
       if (opts.rowClass) { const cls = opts.rowClass(r); if (cls) tr.className = cls; }
-      if (actions) {
+      if (actions && (!opts.rowSelectable || opts.rowSelectable(r))) {
         if (r === selected) tr.classList.add('selected');
         tr.addEventListener('click', e => {
           if (e.target.closest('button, a, input, select')) return;

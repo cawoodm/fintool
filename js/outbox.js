@@ -10,9 +10,8 @@
 // re-applies the outbox when it pulls a newer payments.csv (see sync.js).
 
 import { getItem, setItem, removeItem } from './storage.js';
-import { appendToCsvText, parsePayments } from './paymentrows.js';
+import { appendToCsvText } from './paymentrows.js';
 import { applyRecategorization, applyPaymentEdits } from './recategorize.js';
-import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { parseGithubUrl, updateRepoCsv, checkWritableRepo } from './github.js';
 
 const KEY = 'outbox';
@@ -62,18 +61,9 @@ export function replayOutbox(text, ops) {
   return { text, missing };
 }
 
-// Recompute categories.csv for `months` from a payments text (best effort, local).
-export function recomputeLocalCategories(paymentsText, months) {
-  const cat = getItem('categories.csv');
-  if (!cat || !months.length) return;
-  try {
-    setItem('categories.csv', recomputeCategories(cat, parsePayments(paymentsText), months, netIncomeByMonth(getItem('income.csv'))).text);
-  } catch { /* unsupported categories.csv — leave it */ }
-}
-
-// Push the outbox: replay it on GitHub's latest payments.csv (one commit), recompute
-// categories.csv for the affected months, store both locally, clear the outbox.
-// Returns { pushed, missing, catNote }.
+// Push the outbox: replay it on GitHub's latest payments.csv (one commit), store it
+// locally, clear the outbox. (Categories are calculated from payments.csv — nothing else
+// to update.) Returns { pushed, missing, catNote } (catNote kept for callers; always '').
 export async function pushOutbox() {
   const ops = getOutbox();
   if (!ops.length) return { pushed: 0, missing: [], catNote: '' };
@@ -88,18 +78,6 @@ export async function pushOutbox() {
     { message: `${ops.map(o => o.label).filter(Boolean).join('; ') || `Push ${count} payment change${count === 1 ? '' : 's'}`}` });
   setItem('payments.csv', res.text);
   clearOutbox();
-  const months = outboxMonths(ops);
-  let catNote = '';
-  if (months.length) {
-    try {
-      const all = parsePayments(res.text);
-      const cat = await updateRepoCsv(loc, pat, 'categories.csv',
-        t => recomputeCategories(t, all, months, netIncomeByMonth(getItem('income.csv'))).text,
-        { message: `Recompute categories for ${months.join(', ')} from payments.csv` });
-      setItem('categories.csv', cat.text);
-    } catch (e) {
-      catNote = `categories.csv was not updated: ${String(e.message).split('\n')[0]}`;
-    }
-  }
+  const catNote = '';
   return { pushed: count, missing, catNote };
 }

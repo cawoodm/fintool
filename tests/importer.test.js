@@ -13,8 +13,8 @@ const CATEGORIES_HEADER = 'Month,Category,Expenses,%,Income,Diff/Reason';
 const PAYMENTS_HEADER   = 'Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual';
 
 describe('EXPECTED_HEADERS', () => {
-  it('declares exactly three CSV types', () => {
-    expect(Object.keys(EXPECTED_HEADERS).sort()).toEqual(['categories', 'income', 'payments']);
+  it('declares exactly two CSV types (categories are calculated)', () => {
+    expect(Object.keys(EXPECTED_HEADERS).sort()).toEqual(['income', 'payments']);
   });
   it('every entry is a non-empty list of strings', () => {
     for (const [type, cols] of Object.entries(EXPECTED_HEADERS)) {
@@ -33,10 +33,8 @@ describe('validateHeaders — auto-detect (forcedType = null)', () => {
     expect(r.missing).toEqual([]);
   });
 
-  it('detects categories', () => {
-    const r = validateHeaders(`${CATEGORIES_HEADER}\n2026-01,Food,500,0.1,5000,`, null);
-    expect(r.ok).toBe(true);
-    expect(r.type).toBe('categories');
+  it('no longer accepts a categories.csv (it is calculated)', () => {
+    expect(validateHeaders(`${CATEGORIES_HEADER}\n2026-01,Food,500,0.1,5000,`, null).ok).toBe(false);
   });
 
   it('detects payments', () => {
@@ -99,7 +97,6 @@ describe('validateHeaders — forced type', () => {
 
 const exampleFiles = [
   { name: 'income.csv',     type: 'income' },
-  { name: 'categories.csv', type: 'categories' },
   { name: 'payments.csv',   type: 'payments' },
 ];
 

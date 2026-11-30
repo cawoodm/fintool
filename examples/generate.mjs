@@ -1,4 +1,5 @@
-// Generates 6 months of realistic example CSVs into examples/{income,categories,payments}.csv.
+// Generates 6 months of realistic example CSVs into examples/{income,payments}.csv.
+// (Categories are calculated by the app from these — see js/categories.js.)
 // Deterministic (seeded RNG) so repeated runs produce identical files.
 //
 // Usage: node examples/generate.mjs
@@ -273,7 +274,6 @@ const CATEGORIES_COLS = ['Month', 'Category', 'Expenses', '%', 'Income', 'Diff/R
 const PAYMENT_COLS = ['Source', 'Date', 'Text', 'Amount', 'Category', 'SubCategory', 'Notes', 'Balance', 'Actual'];
 
 writeFileSync(join(OUT_DIR, 'income.csv'), toCsv(income, INCOME_COLS));
-writeFileSync(join(OUT_DIR, 'categories.csv'), toCsv(categories, CATEGORIES_COLS));
 writeFileSync(join(OUT_DIR, 'payments.csv'), toCsv(payments, PAYMENT_COLS));
 
-console.log(`Wrote ${income.length} income rows, ${categories.length} categories rows, ${payments.length} payment rows.`);
+console.log(`Wrote ${income.length} income rows, ${payments.length} payment rows (categories: ${categories.length} rows, calculated in the app).`);

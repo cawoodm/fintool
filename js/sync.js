@@ -10,11 +10,12 @@ import { getItem, setItem } from './storage.js';
 import { parseGithubUrl, listDataFolder, fetchOne, cleanToken } from './github.js';
 import { validateHeaders } from './importer.js';
 import { parseMappings } from './mappings.js';
-import { getOutbox, replayOutbox, outboxMonths, recomputeLocalCategories } from './outbox.js';
+import { getOutbox, replayOutbox } from './outbox.js';
 
 export const SYNC_INTERVAL_MS = 60_000;
 const SEEN_KEY = 'sync_seen'; // { url, files: { 'payments.csv': sha, … } }
-const TYPES = { 'income.csv': 'income', 'categories.csv': 'categories', 'payments.csv': 'payments' };
+// Files that are shown (a change re-renders). Categories are calculated from these.
+const TYPES = { 'income.csv': 'income', 'payments.csv': 'payments', 'reasons.csv': 'reasons' };
 
 const stripBom = t => String(t ?? '').replace(/^﻿/, '');
 
@@ -63,7 +64,7 @@ export async function syncOnce() {
       continue;
     }
     const type = TYPES[file];
-    const v = validateHeaders(text, type);
+    const v = type === 'reasons' ? { ok: true } : validateHeaders(text, type); // reasons.csv: tolerant parser
     if (!v.ok) throw Object.assign(new Error(`${file} on GitHub doesn't match the expected columns (missing: ${v.missing.join(', ')}) — not applied.`), { kind: 'invalid' });
     // Unpushed local changes (outbox) are re-applied on top, so a pull never loses them.
     const next = file === 'payments.csv' && ops.length ? replayOutbox(text, ops).text : text;
@@ -71,8 +72,6 @@ export async function syncOnce() {
     fetched.add(file);
     seen[file] = sha;
   }
-  // categories.csv must reflect the unpushed payments too.
-  if (ops.length && fetched.size) recomputeLocalCategories(getItem('payments.csv'), outboxMonths(ops));
   const changed = [];
   for (const file of Object.keys(TYPES)) {
     const now = getItem(file);

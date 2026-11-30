@@ -21,11 +21,11 @@ All files are plain CSV (comma-separated, UTF-8). FinTool keeps your files' form
 `Month` (`01.11.2026`), `Pensum`, `Wage`, `Net Income`, `Bank Balance`, `Expenses`,
 `Profit/loss`, `Balance Diff` — one row per month.
 
-## categories.csv
+## reasons.csv (optional)
 
-`Month` (`2026-11`), `Category`, `Expenses`, `%`, `Income`, `Diff/Reason`, `Vs 3M Avg` —
-one row per category and month plus a `Total` row. FinTool recalculates a month whenever its
-payments change.
+`Month` (`2026-11`), `Category`, `Reason` — the Diff/Reason notes of the
+[Categories](Categories.md) tab. The categories themselves are calculated from `payments.csv`
+and `income.csv`; there is no categories file.
 
 ## mappings.csv
 

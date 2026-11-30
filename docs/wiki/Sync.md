@@ -7,8 +7,7 @@
 Every editor (import, edit payments, edit one payment) has **Save** with a **Push to
 GitHub** checkbox:
 
-- **checked** (default) — the change is committed to your data folder at once, and
-  `categories.csv` is recalculated for the affected months.
+- **checked** (default) — the change is committed to your data folder at once.
 - **unchecked** — the change is saved in this browser only and waits to be pushed.
   Handy offline or to collect several changes into one commit.
 

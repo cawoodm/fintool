@@ -1,16 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { syncOnce } from '../js/sync.js';
 import { getItem, setItem } from '../js/storage.js';
-import { addToOutbox, clearOutbox, pendingCount, recomputeLocalCategories } from '../js/outbox.js';
+import { addToOutbox, clearOutbox, pendingCount } from '../js/outbox.js';
 
 const HEAD = {
   income: 'Month,Pensum,Wage,Net Income,Bank Balance,Expenses,Profit/loss,Balance Diff',
-  categories: 'Month,Category,Expenses,%,Income,Diff/Reason',
   payments: 'Source,Date,Text,Amount,Category,SubCategory,Notes,Balance,Actual',
 };
 const files = {
   'income.csv': HEAD.income + '\r\n01.01.2026,,,1,2,3,,\r\n',
-  'categories.csv': HEAD.categories + '\r\n2026-01,Food,10,1,,\r\n',
   'payments.csv': '﻿' + HEAD.payments + '\r\nCC,01.01.2026,Shop,10,Food,,,,\r\n',
 };
 
@@ -66,7 +64,7 @@ describe('syncOnce', () => {
     const r = await syncOnce();
     expect(r.changed).toEqual(['payments']);
     expect(getItem('payments.csv')).toContain('New row');
-    expect(gh.calls.filter(u => /income|categories/.test(u)).length).toBe(2); // only fetched on the first run
+    expect(gh.calls.filter(u => /income/.test(u)).length).toBe(1); // only fetched on the first run
   });
 
   it('refuses a file with the wrong columns and keeps local data', async () => {
@@ -129,7 +127,6 @@ describe('syncOnce repairs a replaced local copy', () => {
     const op = { kind: 'append', records: [{ Source: 'CC', Date: '03.01.2026', Text: 'Local only', Amount: '7', Category: 'Food', SubCategory: '', Notes: '', Balance: '', Actual: '' }], months: ['2026-01'] };
     addToOutbox(op);
     setItem('payments.csv', getItem('payments.csv') + 'CC,03.01.2026,Local only,7,Food,,,,\r\n');
-    recomputeLocalCategories(getItem('payments.csv'), ['2026-01']); // as the app does on a local save
     expect((await syncOnce()).changed).toEqual([]); // re-checked, same result
     expect(getItem('payments.csv')).toContain('Local only');
     expect((await syncOnce()).changed).toEqual([]);

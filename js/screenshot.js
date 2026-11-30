@@ -11,10 +11,9 @@ import {
   parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu, euToIso, validIsoDate,
 } from './paymentrows.js';
 import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
-import { recomputeCategories, netIncomeByMonth } from './categorysync.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
 import { parseMappings, matchCategory, addMappingRule, wildcardToRegExp } from './mappings.js';
-import { addToOutbox, replayOutbox, recomputeLocalCategories, pushOutbox, pendingCount } from './outbox.js';
+import { addToOutbox, replayOutbox, pushOutbox, pendingCount } from './outbox.js';
 
 const BILLED_CURRENCY = 'CHF';
 
@@ -987,21 +986,7 @@ async function save() {
     state.rows = [];
     state.search = ''; if ($.search) $.search.value = '';
 
-    // Keep categories.csv in step: recompute the months that got new payments.
-    const months = [...new Set(records.map(r => r.Date.split('.').reverse().slice(0, 2).join('-')))];
-    let catNote = '';
-    try {
-      setStatus('Updating categories.csv…');
-      const allPayments = parsePayments(res.text);
-      const income = netIncomeByMonth(getItem('income.csv'));
-      const cat = await updateRepoCsv(loc, pat, 'categories.csv',
-        text => recomputeCategories(text, allPayments, months, income).text,
-        { message: `Recompute categories for ${months.join(', ')} from payments.csv` });
-      setItem('categories.csv', cat.text);
-      catNote = cat.changed ? ` categories.csv recomputed for ${months.join(', ')}.` : ' categories.csv already up to date.';
-    } catch (e) {
-      catNote = ` ⚠ categories.csv was not updated: ${e.message.split('\n')[0]}`;
-    }
+    const catNote = ''; // categories are calculated from payments.csv
 
     $.status.className = 'cc-status ok';
     $.status.replaceChildren(...[`✓ Added ${res.added} transaction${res.added === 1 ? '' : 's'} to payments.csv.${catNote} `,
@@ -1018,7 +1003,7 @@ async function save() {
   }
 }
 
-// "Push to GitHub" unchecked: append to the local payments.csv, recompute categories.csv
+// "Push to GitHub" unchecked: append to the local payments.csv
 // locally, and (with a GitHub folder) queue the rows in the outbox for a later push.
 function saveImportLocally(source, period, srcText) {
   const records = state.rows.map(r => toPaymentRecord({ ...r, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }, r.source || source));
@@ -1026,7 +1011,6 @@ function saveImportLocally(source, period, srcText) {
   const op = { kind: 'append', records, months, label: `Import ${records.length} transaction${records.length === 1 ? '' : 's'} (${srcText}) for ${period}` };
   const text = replayOutbox(getItem('payments.csv') || '', [op]).text;
   setItem('payments.csv', text);
-  recomputeLocalCategories(text, months);
   if (ghLoc()) addToOutbox(op);
   setItem('screenshot_source', source);
   state.rows = [];
@@ -1089,7 +1073,6 @@ async function saveRecategorization() {
     const local = replayOutbox(getItem('payments.csv') || '', ops);
     if (local.missing.length === rows.length) throw new Error('None of these payments were found in payments.csv (changed in the meantime?) — reload and try again.');
     setItem('payments.csv', local.text);
-    recomputeLocalCategories(local.text, months);
     let note = '';
     if (loc) {
       for (const op of ops) addToOutbox(op);
