@@ -1,6 +1,6 @@
 # FinTool
 
-**[User guide (with screenshots) →](https://github.com/cawoodm/fintool/wiki)** — also linked from the **?** icon in the app. Source: [`docs/wiki/`](docs/wiki/README.md), published with `npm run wiki:publish`.
+**[User guide (with screenshots) →](https://github.com/cawoodm/fintool/wiki)** — also linked from the **?** icon in the app. Source: [`docs/wiki/`](docs/wiki/README.md), published to the wiki automatically by the *Wiki* GitHub Action (or `npm run wiki:publish`).
 
 A personal finance overview with AI chat.
 

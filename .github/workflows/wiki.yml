@@ -1,0 +1,34 @@
+name: Wiki
+
+# Publishes the user guide (docs/wiki, the source) to this repository's GitHub wiki
+# (https://github.com/cawoodm/fintool/wiki) whenever it changes on main — or on demand
+# (Actions → Wiki → Run workflow). Uses the built-in GITHUB_TOKEN; with contents: write it
+# may push to the wiki repository (cawoodm/fintool.wiki).
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Let the publish script's plain https git URLs use the workflow token.
+      - name: Git credentials for the wiki
+        run: git config --global url."https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "https://github.com/"
+
+      - run: node docs/wiki/tools/publish-wiki.mjs
