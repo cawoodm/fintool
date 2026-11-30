@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 30.11.2026 (v0.35.0 – v0.40.2)
+# 30.11.2026 (v0.35.0 – v0.40.3)
 
+- **v0.40.3** · Payments table: amounts are coloured as bank debits/credits — positive (money out) red, "-" (money in, refunds) green; same for Actual
 - **v0.40.2** · The user guide is published to the GitHub wiki automatically (GitHub Action) whenever it changes on main
 - **v0.40.1** · The **?** icon now opens the user guide in the project's GitHub wiki (github.com/cawoodm/fintool/wiki)
 - **v0.40.0** · New **Backup** button (archive box in the header): saves payments, income, mapping rules and notes as one ZIP — as a **download**, or to **Google Drive** (folder "FinTool backups", one file per backup; FinTool only gets access to files it created). Google Drive needs a one-time Google client ID — see the Backup page of the user guide

@@ -237,8 +237,14 @@ export function renderTable(container, rows, columns, opts = {}) {
         td.textContent = txt;
         if (c.type === 'number') {
           td.classList.add('num');
-          if (typeof raw === 'number' && raw < 0) td.classList.add('neg');
-          if (typeof raw === 'number' && raw > 0 && c.colorPositive) td.classList.add('pos');
+          // debit: the column holds money going out (positive) → red; '-' = money in → green.
+          if (c.debit) {
+            if (typeof raw === 'number' && raw > 0) td.classList.add('neg');
+            if (typeof raw === 'number' && raw < 0) td.classList.add('pos');
+          } else {
+            if (typeof raw === 'number' && raw < 0) td.classList.add('neg');
+            if (typeof raw === 'number' && raw > 0 && c.colorPositive) td.classList.add('pos');
+          }
         }
         tr.appendChild(td);
       }

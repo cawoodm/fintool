@@ -327,12 +327,12 @@ function renderPaymentsTab() {
     { key: 'source', label: 'Source', type: 'string', filterSelect: true },
     { key: 'date', label: 'Date', type: 'date' },
     { key: 'text', label: 'Text', type: 'string', cardTitle: true },
-    { key: 'amount', label: 'Amount', type: 'number', decimals: 2, colorPositive: true },
+    { key: 'amount', label: 'Amount', type: 'number', decimals: 2, debit: true },
     { key: 'category', label: 'Category', type: 'string', filterSelect: true },
     { key: 'subCategory', label: 'SubCategory', type: 'string', filterSelect: true },
     { key: 'notes', label: 'Notes', type: 'string' },
     { key: 'balance', label: 'Balance', type: 'number', decimals: 2 },
-    { key: 'actual', label: 'Actual', type: 'number', decimals: 2 },
+    { key: 'actual', label: 'Actual', type: 'number', decimals: 2, debit: true },
   ];
   const filtered = filterByDateString(state.payments, state.dateRange);
   const badge = document.getElementById('badge-payments');
