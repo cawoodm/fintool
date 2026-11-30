@@ -9,6 +9,7 @@ import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
 import { openPaymentEditor } from './paymentedit.js';
 import { openIncomeDialog, deleteIncomeMonth } from './income.js';
 import { setReason } from './categories.js';
+import { openBackupDialog } from './backup.js';
 import { getItem, setItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue, shareLinkId, seenShareLink, rememberShareLink, shareLinkOutdated, clearShareHash } from './share.js';
 import { isRejectedToken, tokenFingerprint, parseGithubUrl, checkWritableRepo, updateRepoCsv } from './github.js';
@@ -1026,6 +1027,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const { open } = initImporter(() => location.reload());
   wireDemoButton();
   wireShareButton();
+  document.getElementById('btn-backup')?.addEventListener('click', () => openBackupDialog());
   wireRefreshButton();
   // Table headers stick below the sticky topbar: keep its height in a CSS variable.
   const topbar = document.querySelector('.topbar');

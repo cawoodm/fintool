@@ -71,6 +71,8 @@ const shot = (p, name, opts = {}) => p.screenshot({ path: path.join(OUT, `${name
   await p.click('.pe-dialog .btn-ghost');
   await p.click('[data-tab=chat]'); await p.waitForTimeout(500); await shot(p, 'chat');
   await p.click('[data-tab=settings]'); await p.waitForTimeout(500); await shot(p, 'settings');
+  await p.click('#btn-backup'); await p.waitForTimeout(300); await shot(p, 'backup');
+  await p.click('#backup-modal .import-close');
   await p.context().close();
 
   // Edit / recategorize dialog

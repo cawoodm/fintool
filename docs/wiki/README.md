@@ -20,7 +20,8 @@ It runs entirely in your browser; your data never goes to a FinTool server.
 8. [Saving & sync](Sync.md) — Push to GitHub, the sync button, auto-sync
 9. [Chat](Chat.md) — ask questions about your finances
 10. [Settings](Settings.md) — chart colours
-11. [Data files](Data-files.md) — the CSV formats
+11. [Backup](Backup.md) — download or Google Drive
+12. [Data files](Data-files.md) — the CSV formats
 
 ## The header at a glance
 
@@ -36,6 +37,7 @@ It runs entirely in your browser; your data never goes to a FinTool server.
 | arrow out of tray | Import transactions — screenshots or statements |
 | circular arrows | Sync with GitHub (shows ↑n when changes wait to be pushed) |
 | share | copy a share link with your settings |
+| archive box | [Backup](Backup.md) — download your data or save it to Google Drive |
 | gear | Settings |
 | **?** | this guide |
 
