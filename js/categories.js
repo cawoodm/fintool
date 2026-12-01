@@ -125,3 +125,22 @@ export function reasonsFromCategoriesCsv(catText) {
   }
   return out || REASON_COLUMNS.join(',') + '\n';
 }
+
+// Categories that are saving, not spending: their payments count towards the savings rate.
+export const SAVING_CATEGORIES = ['Pension'];
+
+// Savings rate in % over the given income.csv months: (avg Net Income − avg Expenses) ÷ avg
+// Net Income, where each month's Expenses exclude what went into SAVING_CATEGORIES (from the
+// calculated category rows). 0 without positive income.
+export function savingsRate(income, categoryRows, saving = SAVING_CATEGORIES) {
+  const keys = new Set(saving.map(c => c.toLowerCase()));
+  const saved = new Map();
+  for (const r of categoryRows) {
+    if (r.category !== 'Total' && keys.has(String(r.category).toLowerCase()) && typeof r.expenses === 'number')
+      saved.set(r.month, (saved.get(r.month) || 0) + r.expenses);
+  }
+  const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+  const net = avg(income.map(r => r.netIncome).filter(v => v !== null && v !== undefined));
+  const spent = avg(income.filter(r => r.expenses !== null && r.expenses !== undefined).map(r => r.expenses - (saved.get(r.month) || 0)));
+  return net > 0 ? ((net - spent) / net) * 100 : 0;
+}

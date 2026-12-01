@@ -8,7 +8,7 @@ import { startAutoSync } from './sync.js';
 import { pendingCount, pushOutbox, OUTBOX_EVENT } from './outbox.js';
 import { openPaymentEditor } from './paymentedit.js';
 import { openIncomeDialog, deleteIncomeMonth } from './income.js';
-import { setReason } from './categories.js';
+import { setReason, savingsRate } from './categories.js';
 import { openBackupDialog } from './backup.js';
 import { getItem, setItem, removeItem } from './storage.js';
 import { collectConfig, buildShareUrl, decodeConfig, diffConfig, maskValue, shareLinkId, seenShareLink, rememberShareLink, shareLinkOutdated, clearShareHash } from './share.js';
@@ -87,8 +87,9 @@ function renderOverview() {
   const avgExp = avg(expVals);
   document.getElementById('kpi-income').textContent = formatChf(avgNet, { decimals: 0 });
   document.getElementById('kpi-expenses').textContent = formatChf(avgExp, { decimals: 0 });
-  const savingsRate = avgNet > 0 ? ((avgNet - avgExp) / avgNet * 100) : 0;
-  document.getElementById('kpi-savings').textContent = `${savingsRate.toFixed(1)}%`;
+  // Pension etc. is saving, not spending (SAVING_CATEGORIES in categories.js).
+  const rate = savingsRate(incomeFiltered, state.categories);
+  document.getElementById('kpi-savings').textContent = `${rate.toFixed(1)}%`;
 }
 
 function renderIncomeTab() {

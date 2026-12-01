@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 01.12.2026 (v0.43.0 – v0.43.0)
+
+- **v0.43.0** · Overview: the **savings rate** counts Pension payments as saving, not spending (expenses minus the month's Pension category); the misleading "(12m)" is gone from the tiles — they always cover the months selected in the header
+
 # 30.11.2026 (v0.35.0 – v0.42.1)
 
 - **v0.42.1** · Edit payment (pencil): Source, Category and SubCategory are drop-downs of the existing values (plus "Other…" to type a new one), like in the import dialog; SubCategory follows the chosen Category

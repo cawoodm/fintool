@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCategories, parseReasons, setReason, reasonsFromCategoriesCsv } from '../js/categories.js';
+import { computeCategories, parseReasons, setReason, reasonsFromCategoriesCsv, savingsRate } from '../js/categories.js';
 
 const pay = (date, amount, category) => ({ date, amount, category });
 
@@ -56,5 +56,28 @@ describe('reasons.csv', () => {
       + '2026-04,Total,240,1,6000,5760,\r\n2026-04,Food,190,0.79,,Party,0.05\r\n2026-04,Flat,0,0,,,\r\n2026-03,Extra,10,1,,"Van, Div",\r\n';
     const r = reasonsFromCategoriesCsv(old);
     expect(r).toBe('Month,Category,Reason\n2026-03,Extra,"Van, Div"\n2026-04,Food,Party\n');
+  });
+});
+
+describe('savingsRate', () => {
+  const income = [
+    { month: '2026-10', netIncome: 8000, expenses: 6000 },
+    { month: '2026-11', netIncome: 8000, expenses: 7000 },
+  ];
+  const cats = [
+    { month: '2026-10', category: 'Pension', expenses: 500 },
+    { month: '2026-10', category: 'Total', expenses: 6000 },
+    { month: '2026-11', category: 'Pension', expenses: 500 },
+    { month: '2026-11', category: 'Food', expenses: 900 },
+  ];
+  it('counts Pension as saving, not spending', () => {
+    // avg net 8000, avg spent (5500 + 6500) / 2 = 6000 → 25%
+    expect(savingsRate(income, cats)).toBeCloseTo(25);
+  });
+  it('without Pension rows it is plain (net − expenses) / net', () => {
+    expect(savingsRate(income, [])).toBeCloseTo(18.75);
+  });
+  it('is 0 without positive income', () => {
+    expect(savingsRate([{ month: '2026-11', netIncome: 0, expenses: 100 }], cats)).toBe(0);
   });
 });
