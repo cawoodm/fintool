@@ -1,15 +1,15 @@
 # Saving & sync
 
-## Push to GitHub — or save just here
+## Push — or save just here
 
 ![Save](img/import-save.png)
 
-Every editor (import, edit payments, edit one payment) has **Save** with a **Push to
-GitHub** checkbox:
+Every editor (import, edit payments, edit one payment) has **Save** with a **Push**
+checkbox:
 
-- **checked** (default) — the change is committed to your data folder at once. When you
-  edit payments, the dialog closes right away and the push runs in the background (the ⟳
-  icon spins; a message tells you when it's done or if it failed — then it stays queued).
+- **checked** (default) — the change is saved here, the dialog closes right away and the
+  push to your GitHub data folder runs in the background (the ⟳ icon spins; a message tells
+  you when it's done or if it failed — then it stays queued for the sync button).
 - **unchecked** — the change is saved in this browser only and waits to be pushed.
   Handy offline or to collect several changes into one commit.
 

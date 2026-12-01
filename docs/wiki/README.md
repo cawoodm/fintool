@@ -17,7 +17,7 @@ It runs entirely in your browser; your data never goes to a FinTool server.
 5. [Payments](Payments.md) — search, filter, edit and delete payments
 6. [Importing transactions](Importing.md) — screenshots and statements
 7. [Automatic categories](Mappings.md) — mapping rules and the magic wand
-8. [Saving & sync](Sync.md) — Push to GitHub, the sync button, auto-sync
+8. [Saving & sync](Sync.md) — Push, the sync button, auto-sync
 9. [Chat](Chat.md) — ask questions about your finances
 10. [Settings](Settings.md) — chart colours
 11. [Backup](Backup.md) — download or Google Drive

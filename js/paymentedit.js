@@ -101,7 +101,7 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
     let msg = del ? 'Payment deleted' : 'Payment updated';
     if (hasGithub) {
       addToOutbox({ kind: 'edit', changes: [change], months: local.months, label: `${del ? 'Delete' : 'Edit'} payment ${euDate(payment.date)} ${payment.text}`.slice(0, 120) });
-      if (push.checked) msg += ' — pushing to GitHub in the background';
+      if (push.checked) msg += ' — pushing in the background';
       else msg += ' in this browser — push with the sync button in the header';
     }
     close();
@@ -118,7 +118,7 @@ export function openPaymentEditor({ payment, mode = 'edit', categories = new Map
       body,
       status,
       h('div', { className: 'pe-actions' },
-        h('label', { className: 'cc-push', title: hasGithub ? 'Unchecked: change this browser only — push later with the sync button in the header' : 'No GitHub folder configured — changes stay in this browser' }, push, 'Push to GitHub'),
+        h('label', { className: 'cc-push', title: hasGithub ? 'Unchecked: change this browser only — push later with the sync button in the header' : 'No GitHub folder configured — changes stay in this browser' }, push, 'Push'),
         h('button', { type: 'button', className: 'btn-ghost', textContent: 'Cancel', onclick: close }),
         saveBtn)));
   document.body.append(modal);

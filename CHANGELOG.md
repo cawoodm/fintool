@@ -1,7 +1,8 @@
 # CHANGELOG
 
-# 01.12.2026 (v0.43.0 – v0.43.0)
+# 01.12.2026 (v0.43.0 – v0.43.1)
 
+- **v0.43.1** · Importing also pushes in the background: Save stores the transactions here, closes at once and the push runs while you keep working (sync icon spins, message when done; a failed push stays queued). The checkbox is now just **Push**
 - **v0.43.0** · Overview: the **savings rate** counts Pension payments as saving, not spending (expenses minus the month's Pension category); the misleading "(12m)" is gone from the tiles — they always cover the months selected in the header
 
 # 30.11.2026 (v0.35.0 – v0.42.1)

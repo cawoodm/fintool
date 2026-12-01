@@ -10,7 +10,7 @@ import { parseScreenshot, isoDate, transactionText, amountRegions, sparkAmountWo
 import {
   parsePayments, indexPayments, findDuplicates, validateRow, toPaymentRecord, toMinor, isoToEu, euToIso, validIsoDate,
 } from './paymentrows.js';
-import { parseGithubUrl, checkWritableRepo, getRepoFile, appendPayments, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
+import { parseGithubUrl, checkWritableRepo, getRepoFile, paymentsPath, updateRepoCsv, fetchMappings } from './github.js';
 import { isCembraCsv, parseCembraCsv } from './cembracsv.js';
 import { parseMappings, matchCategory, addMappingRule, wildcardToRegExp } from './mappings.js';
 import { addToOutbox, replayOutbox } from './outbox.js';
@@ -927,7 +927,7 @@ function addManualRow() {
   $.rows.querySelector(`.cc-row[data-idx="${state.rows.indexOf(row)}"] .cc-text input`)?.focus();
 }
 
-// "Push to GitHub" checked (and a GitHub folder configured)?
+// "Push" checked (and a GitHub folder configured)?
 const pushing = () => !!ghLoc() && $.push.checked;
 
 function updateSummary() {
@@ -973,44 +973,13 @@ async function save() {
     + (dupCount ? `\n\n${dupCount} flagged as possible duplicate${dupCount === 1 ? '' : 's'} will be saved too.` : '');
   if (!confirm(msg)) return;
 
-  if (!push) return saveImportLocally(source, period, srcText);
-  state.busy = true;
-  updateSummary();
-  setStatus('Saving to GitHub…');
-  try {
-    await checkWritableRepo(loc, pat);
-    const records = state.rows.map(r => toPaymentRecord({ ...r, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }, r.source || source));
-    const res = await appendPayments(loc, pat, records, {
-      rows: state.rows,
-      reviewedCount: state.reviewedCount,
-      message: `Import ${records.length} transaction${records.length === 1 ? '' : 's'} (${srcText}) for ${period}`,
-    });
-    // Load the new file straight into the app (same slot Import → GitHub fills).
-    setItem('payments.csv', res.text);
-    setItem('screenshot_source', source);
-    state.rows = [];
-    state.search = ''; if ($.search) $.search.value = '';
-
-    const catNote = ''; // categories are calculated from payments.csv
-
-    $.status.className = 'cc-status ok';
-    $.status.replaceChildren(...[`✓ Added ${res.added} transaction${res.added === 1 ? '' : 's'} to payments.csv.${catNote} `,
-      res.commitUrl ? el('a', { href: res.commitUrl, target: '_blank', rel: 'noopener', textContent: 'View commit' }) : null,
-      res.size > 800_000 ? ' ⚠ payments.csv is approaching the 1 MB Contents API limit.' : null,
-      ' Reloading…'].filter(Boolean));
-    setTimeout(() => location.reload(), catNote.includes('⚠') ? 6000 : 1500);
-  } catch (e) {
-    setStatus(`${e.message} Your transactions are kept — fix and retry.`, 'err');
-    if (e.kind === 'review') { await loadGithubExisting(); renderRows(); }
-  } finally {
-    state.busy = false;
-    updateSummary();
-  }
+  saveImportLocally(source, period, srcText, push);
 }
 
-// "Push to GitHub" unchecked: append to the local payments.csv
-// locally, and (with a GitHub folder) queue the rows in the outbox for a later push.
-function saveImportLocally(source, period, srcText) {
+// Append to the local payments.csv and (with a GitHub folder) queue the rows in the outbox.
+// With "Push" checked the outbox is pushed in the background after the reload
+// (app.js:pushInBackground); otherwise it waits for the sync button.
+function saveImportLocally(source, period, srcText, push = false) {
   const records = state.rows.map(r => toPaymentRecord({ ...r, category: canonicalCategory(r.category), subcategory: canonicalSub(r.category, r.subcategory) }, r.source || source));
   const months = [...new Set(records.map(r => r.Date.split('.').reverse().slice(0, 2).join('-')))];
   const op = { kind: 'append', records, months, label: `Import ${records.length} transaction${records.length === 1 ? '' : 's'} (${srcText}) for ${period}` };
@@ -1020,8 +989,9 @@ function saveImportLocally(source, period, srcText) {
   setItem('screenshot_source', source);
   state.rows = [];
   state.search = ''; if ($.search) $.search.value = '';
-  setStatus(`✓ Saved ${records.length} transaction${records.length === 1 ? '' : 's'} in this browser${ghLoc() ? ' — not on GitHub yet: push with the sync button in the header' : ''}. Reloading…`, 'ok');
-  setTimeout(() => location.reload(), 1500);
+  if (ghLoc() && push) setItem('push_after_reload', '1');
+  setStatus(`✓ Saved ${records.length} transaction${records.length === 1 ? '' : 's'}${!ghLoc() ? ' in this browser' : push ? ' — pushing in the background' : ' in this browser — push with the sync button in the header'}. Reloading…`, 'ok');
+  setTimeout(() => location.reload(), 400);
 }
 
 // --- recategorize existing payments --------------------------------------------
@@ -1084,7 +1054,7 @@ async function saveRecategorization() {
       if (push) {
         // Pushed in the background after the reload (app.js:pushInBackground) — no waiting here.
         setItem('push_after_reload', '1');
-        note = ' Pushing to GitHub in the background.';
+        note = ' Pushing in the background.';
       } else note = ' Saved in this browser — push with the sync button in the header.';
     }
     const missing = local.missing.length ? ` ⚠ ${local.missing.length} payment${local.missing.length === 1 ? ' was' : 's were'} not found in payments.csv and left as is.` : '';
@@ -1261,7 +1231,7 @@ function build() {
         $.summary,
         el('div', { class: 'cc-actions' },
           el('button', { type: 'button', class: 'btn-ghost', textContent: 'Cancel', onclick: cancelImport }),
-          $.pushLabel = el('label', { class: 'cc-push', title: 'Unchecked: save in this browser only — push later with the sync button in the header' }, $.push, 'Push to GitHub'),
+          $.pushLabel = el('label', { class: 'cc-push', title: 'Unchecked: save in this browser only — push later with the sync button in the header' }, $.push, 'Push'),
           $.save)),
     ),
   );
