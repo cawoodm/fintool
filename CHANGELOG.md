@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 02.12.2026 (v0.44.0 – v0.44.0)
+
+- **v0.44.0** · Import: the **Source** is no longer guessed from the screenshot or statement (no more automatic SGKB / SPARK / CC). Pick it from a drop-down of the sources in your payments (or *Other…*); nothing is pre-selected the first time, afterwards your last choice is remembered. Each transaction can still get its own Source
+
 # 01.12.2026 (v0.43.0 – v0.43.1)
 
 - **v0.43.1** · Importing also pushes in the background: Save stores the transactions here, closes at once and the push runs while you keep working (sync icon spins, message when done; a failed push stays queued). The checkbox is now just **Push**

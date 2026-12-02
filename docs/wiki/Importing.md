@@ -4,7 +4,8 @@ Click **Import transactions** (arrow out of a tray) in the header (or just paste
 
 ![Import dialog](img/import-empty.png)
 
-Choose the **Source** (account, default `CC`) and the **Period** (month — only transactions
+Choose the **Source** (account — a drop-down of the sources in your payments, or *Other…*
+for a new one; nothing is pre-selected the first time, afterwards your last choice is remembered) and the **Period** (month — only transactions
 of that month are imported), then add files: tap the box, drop them, or paste.
 
 ## What can be imported
@@ -12,9 +13,9 @@ of that month are imported), then add files: tap the box, drop them, or paste.
 | | |
 |---|---|
 | **Credit-card app screenshots** | the card app's transaction list (light or dark) |
-| **SGKB app screenshots** | the account list — Source is set to `SGKB` automatically |
-| **Sparkasse app screenshots** | the *Transaction search* list — Source `SPARK`, amounts in EUR |
-| **Cembra statement CSV** | the *Certo! Mastercard* export — Source `CC`, card repayments are skipped |
+| **SGKB app screenshots** | the account list |
+| **Sparkasse app screenshots** | the *Transaction search* list — amounts in EUR |
+| **Cembra statement CSV** | the *Certo! Mastercard* export — card repayments are skipped |
 
 Screenshots are read on your device (text recognition in the browser); only the
 transactions you save are sent to GitHub — never the image.
@@ -25,8 +26,8 @@ transactions you save are sent to GitHub — never the image.
 
 Every transaction can be corrected before saving. The list is sorted by date.
 
-- **Source** (next to the date): the account — pre-filled from what was recognised (e.g. `SPARK`
-  for a Sparkasse screenshot) or the Source chosen at the top; change it per transaction if needed.
+- **Source** (next to the date): the account — the Source chosen at the top (it's never guessed
+  from the screenshot); change it per transaction if needed.
 - **Actual**: for money that is moved rather than spent — salary, transfers between your
   accounts, card repayments — clear *Amount* and put the value into *Actual*. Such entries are
   kept and can be managed, but don't count as spending.

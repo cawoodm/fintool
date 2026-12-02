@@ -96,6 +96,7 @@ const shot = (p, name, opts = {}) => p.screenshot({ path: path.join(OUT, `${name
   // Import: Sparkasse screenshot (synthetic) + Cembra statement (synthetic)
   p = await setup(browser, { tab: 'payments' });
   await p.click('#btn-screenshot');
+  await p.locator('#cc-modal label.cc-field:has-text("Source") select').first().selectOption('CC');
   await p.fill('#cc-modal input[type=month]', '2026-11');
   await p.dispatchEvent('#cc-modal input[type=month]', 'change');
   await shot(p, 'import-empty');

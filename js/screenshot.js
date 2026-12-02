@@ -61,6 +61,8 @@ const state = {
   rows: [],         // { date, text, amount, category, subcategory, notes, warnings, pending, img }
   existing: [],     // payments.csv rows (for duplicates + category lists)
   existingIndex: new Map(),
+  source: getItem('screenshot_source') || '', // dialog Source: no default, the last one chosen is remembered
+  sourceCommitted: getItem('screenshot_source') || '',
   reviewedCount: null, // number of payments rows when duplicates were computed (GitHub only)
   categories: new Map(), // canonical category → Set(subcategories)
   canonical: new Map(),  // categoryKey → canonical spelling (Extras → Extra)
@@ -136,8 +138,8 @@ function useExisting(rows, reviewedCount) {
   state.categories = cats;
   state.subCanonical = subCanonical;
   const sources = new Set(rows.map(p => (p.Source || '').trim()).filter(Boolean));
-  sources.add('CC');
-  $.sourceList.replaceChildren(...[...sources].sort().map(s => el('option', { value: s })));
+  if (state.source) sources.add(state.source);
+  $.sourceCombo.set([...sources].sort((a, b) => a.localeCompare(b)), state.source);
 }
 
 function loadLocalExisting() {
@@ -224,7 +226,8 @@ function renderLayout() {
   if (!$.setup) return;
   if (state.mode === 'recat') { $.setup.hidden = true; $.compact.hidden = true; return; }
   const n = state.images.length;
-  const collapsed = n > 0 && !state.showSetup;
+  // Stays open while no Source is chosen (Save needs one).
+  const collapsed = n > 0 && !state.showSetup && !!state.sourceCommitted;
   $.setup.hidden = collapsed;
   $.compact.hidden = n === 0;
   const period = $.period.value ? new Date(`${$.period.value}-01T00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'no period';
@@ -258,14 +261,15 @@ function renderImages() {
 function parseImage(im) {
   const period = $.period.value;
   const opts = { captureDate: im.captureDate, currency: BILLED_CURRENCY };
-  const { transactions, source, layout, skipped } = im.kind === 'csv' ? parseCembraCsv(im.csv) : parseScreenshot(im.ocr, opts);
+  const { transactions, layout, skipped } = im.kind === 'csv' ? parseCembraCsv(im.csv) : parseScreenshot(im.ocr, opts);
   im.layout = layout;
   im.skipped = skipped;
   const inPeriod = transactions.filter(t => t.date.startsWith(period));
   im.outside = transactions.length - inPeriod.length;
-  // A recognised bank layout fixes the Source (e.g. SGKB); otherwise the Source field applies.
+  // The Source is never guessed from the layout: rows use the dialog's Source field (chosen
+  // by the user) unless a row's own Source drop-down is changed.
   const mappings = loadMappings();
-  return inPeriod.map(t => applyMapping({ ...fromParsed(t), img: im, source: source || '' }, mappings));
+  return inPeriod.map(t => applyMapping({ ...fromParsed(t), img: im, source: '' }, mappings));
 }
 
 // Auto-categorisation rules from mappings.csv (stored by Import/Refresh/auto-sync and
@@ -951,7 +955,7 @@ function updateSummary() {
   const loc = ghLoc();
   const target = !loc ? ' → this browser only (no GitHub folder configured)' : !getItem('github_pat') ? ' → this browser only (no GitHub token — read-only folder)' : pushing() ? ` → ${loc.owner}/${loc.repo}/${paymentsPath(loc)}` : ' → this browser (push later with ⟳ in the header)';
   $.summary.textContent = `${state.rows.length} transaction${state.rows.length === 1 ? '' : 's'} · ${BILLED_CURRENCY} ${(total / 100).toFixed(2)}`
-    + (invalid ? ` · ${invalid} need${invalid === 1 ? 's' : ''} fixing` : '') + target;
+    + (invalid ? ` · ${invalid} need${invalid === 1 ? 's' : ''} fixing` : '') + (!$.source.value.trim() ? ' · choose a Source' : '') + target;
   $.save.disabled = state.busy || !state.rows.length || !!invalid || !$.source.value.trim();
 }
 
@@ -1125,9 +1129,12 @@ function build() {
   const fileInput = el('input', { type: 'file', accept: 'image/png,image/jpeg,.csv,text/csv', multiple: true, class: 'cc-file',
     onchange: e => { addImages(e.target.files); e.target.value = ''; } });
   $ = {
-    source: el('input', { type: 'text', value: getItem('screenshot_source') || 'CC', list: 'cc-sources', autocomplete: 'off', required: true, oninput: () => { updateSummary(); renderLayout(); }, onchange: () => renderRows() }),
+    // Source drop-down: values from payments.csv (+ Other…); read via $.source.value.
+    source: { get value() { return state.source; } },
+    sourceCombo: combo({ names: state.source ? [state.source] : [], value: state.source, label: 'Source',
+      onInput: v => { state.source = String(v ?? ''); updateSummary(); },
+      onCommit: v => { state.source = String(v ?? '').trim(); state.sourceCommitted = state.source; if (state.source) setItem('screenshot_source', state.source); updateSummary(); renderLayout(); renderRows(); } }),
     period: el('input', { type: 'month', value: thisMonth(), required: true, onchange: () => changePeriod() }),
-    sourceList: el('datalist', { id: 'cc-sources' }),
     images: el('div', { class: 'cc-images' }),
     cancel: el('button', { type: 'button', class: 'btn-ghost', textContent: 'Stop reading', hidden: true, onclick: cancelOcr }),
     progress: el('progress', { max: 1, value: 0, hidden: true, class: 'cc-progress' }),
@@ -1198,7 +1205,7 @@ function build() {
   $.setup = el('div', { class: 'cc-setup' },
     el('p', { class: 'import-hint', textContent: 'OCR runs in your browser. Only the transactions you save are sent to GitHub (appended to payments.csv) — never the image.' }),
     el('div', { class: 'cc-controls' },
-      el('label', { class: 'cc-field' }, 'Source', $.source),
+      el('label', { class: 'cc-field' }, 'Source', $.sourceCombo.root),
       el('label', { class: 'cc-field' }, 'Period', $.period)),
     drop,
     $.images,
@@ -1213,7 +1220,6 @@ function build() {
   // Layout: fixed header (always reachable ✕), scrolling body, fixed footer with the
   // actions — so neither Close nor Save can end up off-screen on iOS Safari.
   modal.append(
-    $.sourceList,
     el('div', { class: 'import-backdrop', onclick: close }),
     el('div', { class: 'import-dialog cc-dialog' },
       el('div', { class: 'import-header cc-head' },
